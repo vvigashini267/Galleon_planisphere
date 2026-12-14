@@ -91,6 +91,47 @@ function clearCanvas() {
   context.restore();
 }
 
+function drawEllipticalLight(x, y, radiusX, radiusY, innerColor, edgeColor, operation = "screen", opacity = 1) {
+  context.save();
+  context.globalCompositeOperation = operation;
+  context.globalAlpha = opacity;
+  context.translate(x, y);
+  context.scale(radiusX, radiusY);
+  const gradient = context.createRadialGradient(0, 0, 0, 0, 0, 1);
+  gradient.addColorStop(0, innerColor);
+  gradient.addColorStop(1, edgeColor);
+  context.fillStyle = gradient;
+  context.beginPath();
+  context.arc(0, 0, 1, 0, Math.PI * 2);
+  context.fill();
+  context.restore();
+}
+
+function drawSoftShadow(x, y, radiusX, radiusY, opacity = 0.55) {
+  drawEllipticalLight(
+    x,
+    y,
+    radiusX,
+    radiusY,
+    `rgba(0, 0, 0, ${opacity})`,
+    "rgba(0, 0, 0, 0)",
+    "multiply"
+  );
+}
+
+function drawGlow(x, y, radiusX, radiusY, color, opacity = 1) {
+  drawEllipticalLight(
+    x,
+    y,
+    radiusX,
+    radiusY,
+    color,
+    "rgba(90, 190, 190, 0)",
+    "screen",
+    opacity
+  );
+}
+
 function drawLightRays() {
   context.save();
   context.globalCompositeOperation = "screen";
@@ -106,7 +147,8 @@ function drawLightRays() {
     gradient.addColorStop(0.55, "rgba(93, 185, 171, 0.055)");
     gradient.addColorStop(1, "rgba(62, 139, 137, 0)");
 
-    context.globalAlpha = ray.opacity;
+    const waterPulse = 0.84 + Math.sin(ambientTime * 0.42 + ray.phase) * 0.16;
+    context.globalAlpha = ray.opacity * waterPulse;
     context.fillStyle = gradient;
     context.beginPath();
     context.moveTo(topX - ray.topWidth / 2, 0);
@@ -132,6 +174,14 @@ function drawBackground() {
   light.addColorStop(1, "rgba(20, 72, 81, 0)");
   context.fillStyle = light;
   context.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
+  drawGlow(
+    480 + Math.sin(ambientTime * 0.12) * 18,
+    92,
+    340,
+    210,
+    "rgba(80, 177, 174, 0.12)",
+    0.82
+  );
 
   const deepHaze = context.createLinearGradient(0, 175, 0, GAME_HEIGHT);
   deepHaze.addColorStop(0, "rgba(15, 58, 68, 0)");
@@ -230,8 +280,12 @@ function drawOceanEnvironment() {
       (particle.y - particle.radius - ambientTime * particle.speed % travelRange + travelRange) % travelRange
     );
     const x = particle.x + Math.sin(ambientTime * 0.32 + particle.phase) * particle.sway;
-    context.globalAlpha = particle.opacity;
+    context.globalAlpha = particle.opacity * 0.28;
     context.fillStyle = "#b5d8c8";
+    context.beginPath();
+    context.arc(x, y, particle.radius * 3.2, 0, Math.PI * 2);
+    context.fill();
+    context.globalAlpha = particle.opacity;
     context.beginPath();
     context.arc(x, y, particle.radius, 0, Math.PI * 2);
     context.fill();
@@ -241,6 +295,11 @@ function drawOceanEnvironment() {
     const travel = (ambientTime * bubble.speed + bubble.phase) % (GAME_HEIGHT - bubble.radius * 2);
     const y = GAME_HEIGHT - bubble.radius - travel;
     const x = bubble.x + Math.sin(ambientTime * 0.55 + bubble.phase) * 5;
+    context.globalAlpha = 0.12;
+    context.fillStyle = "#79d6c6";
+    context.beginPath();
+    context.arc(x, y, bubble.radius * 2.4, 0, Math.PI * 2);
+    context.fill();
     context.globalAlpha = 0.42 + Math.sin(ambientTime * 0.7 + bubble.phase) * 0.12;
     context.strokeStyle = "#8fc7bd";
     context.lineWidth = 1;
@@ -324,6 +383,7 @@ function traceHullPath() {
 }
 
 function drawHull() {
+  drawSoftShadow(480, 432, 348, 36, 0.62);
   context.save();
   context.shadowColor = "rgba(0, 0, 0, 0.6)";
   context.shadowBlur = 22;
@@ -761,8 +821,11 @@ function drawCrate(x, y, size) {
 }
 
 function drawDeckDecorations() {
+  drawSoftShadow(238, 282, 20, 6, 0.44);
   drawBarrel(238, 282, 0.78);
+  drawSoftShadow(282, 289, 16, 5, 0.42);
   drawCrate(273, 288, 18);
+  drawSoftShadow(554, 283, 17, 5, 0.4);
   drawBarrel(554, 283, 0.65);
 
   context.save();
@@ -775,10 +838,13 @@ function drawDeckDecorations() {
   }
   context.restore();
 
+  drawSoftShadow(396, 386, 17, 5, 0.5);
   drawCrate(386, 385, 19);
 }
 
 function drawPuzzleArea(x, y, label, radius) {
+  const glowPulse = 0.82 + Math.sin(ambientTime * 1.1 + x * 0.01) * 0.14;
+  drawGlow(x, y, radius * 3.2, radius * 2.8, "rgba(83, 218, 198, 0.28)", glowPulse);
   context.save();
   context.globalAlpha = 0.82;
   context.strokeStyle = "rgba(118, 213, 192, 0.9)";
@@ -1028,6 +1094,7 @@ function drawPortholesAndHatches() {
     [641, 377, 8],
     [727, 344, 7],
   ]) {
+    drawGlow(x, y, radius * 2.8, radius * 2.8, "rgba(67, 194, 193, 0.2)", 0.48);
     context.fillStyle = "#241d16";
     context.beginPath();
     context.arc(x, y, radius + 3, 0, Math.PI * 2);
@@ -1170,6 +1237,48 @@ function drawGalleon() {
   drawHangingChains();
 }
 
+function drawShipHighlights() {
+  context.save();
+  context.globalCompositeOperation = "screen";
+  context.globalAlpha = 0.42;
+  context.strokeStyle = "rgba(228, 194, 133, 0.3)";
+  context.lineWidth = 1;
+
+  context.beginPath();
+  context.moveTo(187, 260);
+  context.lineTo(780, 260);
+  context.moveTo(210, 268);
+  context.lineTo(390, 268);
+  context.moveTo(568, 268);
+  context.lineTo(755, 268);
+  context.stroke();
+
+  for (const y of [286, 305, 324, 343, 362]) {
+    context.beginPath();
+    context.moveTo(208, y);
+    context.bezierCurveTo(340, y + 3, 565, y + 1, 745, y - 3);
+    context.stroke();
+  }
+  context.restore();
+}
+
+function drawShipLighting() {
+  const pulse = 0.9 + Math.sin(ambientTime * 0.38) * 0.1;
+  drawGlow(480, 332, 365, 186, "rgba(55, 152, 165, 0.16)", pulse * 0.58);
+  drawGlow(
+    470 + Math.sin(ambientTime * 0.16) * 12,
+    182,
+    132,
+    205,
+    "rgba(102, 190, 185, 0.13)",
+    pulse * 0.65
+  );
+  drawGlow(698, 250, 112, 82, "rgba(220, 174, 99, 0.12)", pulse * 0.62);
+  drawGlow(330, 275, 48, 34, "rgba(91, 214, 194, 0.18)", pulse);
+  drawGlow(587, 359, 54, 42, "rgba(91, 214, 194, 0.18)", pulse);
+  drawShipHighlights();
+}
+
 function drawPlanisphere() {
   const centerX = GAME_WIDTH / 2;
   const centerY = GAME_HEIGHT / 2;
@@ -1265,6 +1374,7 @@ function render() {
   drawDistantSilhouettes();
   drawOceanEnvironment();
   drawGalleon();
+  drawShipLighting();
   drawSeafloor();
   drawSeaGrowth();
   drawCoral();
