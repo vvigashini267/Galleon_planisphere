@@ -19,4 +19,4 @@ Open `index.html` in a modern browser, or use VS Code Live Server. No build step
 └── index.html
 ```
 
-The responsive HTML interface includes a Canvas scene, HUD, main menu, instructions, interaction message, and hidden game-over and victory panels. Puzzle mechanics and button behavior are not implemented yet.
+The responsive HTML interface includes a Canvas scene, HUD, main menu, instructions, interaction message, and game-over and victory panels. The Canvas engine provides menu, playing, paused, game-over, and victory states with Play, Pause/Resume, and Restart controls. Puzzle mechanics are not implemented yet.

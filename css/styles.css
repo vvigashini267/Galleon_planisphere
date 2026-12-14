@@ -374,6 +374,11 @@ body::after {
   background: none;
 }
 
+#pauseButton:disabled {
+  cursor: not-allowed;
+  opacity: 0.52;
+}
+
 .result-panel {
   grid-column: 1 / -1;
   padding: clamp(24px, 5vw, 42px);
