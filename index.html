@@ -6,26 +6,78 @@
     <meta name="theme-color" content="#07151b">
     <meta name="description" content="A single-screen 2D puzzle adventure in the decks of a sunken galleon.">
     <title>Sunken Galleon</title>
-    <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="css/styles.css">
     <script src="js/main.js" defer></script>
   </head>
   <body>
-    <main class="game-shell">
+    <div class="game-shell">
       <header class="game-header">
         <p class="eyebrow">A celestial puzzle adventure</p>
-        <h1>Sunken Galleon</h1>
+        <h1>SUNKEN GALLEON</h1>
       </header>
 
-      <section class="game-frame" aria-label="Game scene">
-        <canvas id="game-canvas" aria-label="Sunken Galleon game canvas">
-          Your browser does not support HTML5 Canvas.
-        </canvas>
-      </section>
+      <main id="gameContainer" class="game-container">
+        <section id="gameHud" class="game-hud" aria-label="Game status">
+          <p>Health <output id="healthDisplay" aria-label="Health">100</output></p>
+          <p>Score <output id="scoreDisplay" aria-label="Score">0</output></p>
+          <p>Level <output id="levelDisplay" aria-label="Level">1</output></p>
+          <p>Puzzle <output id="puzzleProgressDisplay" aria-label="Puzzle progress">0%</output></p>
+          <button id="pauseButton" class="button button-secondary" type="button" aria-label="Pause game">
+            Pause
+          </button>
+        </section>
+
+        <section class="game-frame" aria-label="Game scene">
+          <canvas
+            id="gameCanvas"
+            width="960"
+            height="540"
+            aria-label="Sunken Galleon game canvas"
+          >
+            Your browser does not support HTML5 Canvas.
+          </canvas>
+        </section>
+
+        <section id="interactionMessage" class="interaction-message" aria-label="Interaction message">
+          <p id="game-status" role="status" aria-live="polite">The galleon awaits, navigator.</p>
+        </section>
+
+        <section class="interface-panels" aria-label="Game menus and information">
+          <section id="mainMenu" class="interface-panel" aria-labelledby="mainMenuTitle">
+            <h2 id="mainMenuTitle">Ready to explore?</h2>
+            <div class="button-row">
+              <button id="playGameButton" class="button" type="button">Play Game</button>
+              <button id="instructionsButton" class="button button-secondary" type="button">Instructions</button>
+              <button id="aboutButton" class="button button-secondary" type="button">About</button>
+            </div>
+          </section>
+
+          <section id="instructionsPanel" class="interface-panel" aria-labelledby="instructionsTitle">
+            <h2 id="instructionsTitle">Instructions</h2>
+            <p>
+              Explore the sunken galleon, turn its star-wheel masks, and align the
+              planisphere rings to reveal constellations and open the sky portal.
+              Watch your health as the ship's cannon ballast shifts.
+            </p>
+          </section>
+
+          <section id="gameOverPanel" class="interface-panel result-panel" aria-labelledby="gameOverTitle" hidden>
+            <h2 id="gameOverTitle">Voyage Over</h2>
+            <p>Your voyage has ended. Regroup and try again.</p>
+            <button id="restartButton" class="button" type="button">Restart</button>
+          </section>
+
+          <section id="victoryPanel" class="interface-panel result-panel" aria-labelledby="victoryTitle" hidden>
+            <h2 id="victoryTitle">Constellation Revealed</h2>
+            <p>The portal is open. The galleon has yielded its secret.</p>
+            <button id="playAgainButton" class="button" type="button">Play Again</button>
+          </section>
+        </section>
+      </main>
 
       <footer class="game-footer">
-        <p id="game-status" role="status">The galleon awaits, navigator.</p>
         <p class="controls-hint">Puzzle mechanisms and controls are coming soon.</p>
       </footer>
-    </main>
+    </div>
   </body>
 </html>

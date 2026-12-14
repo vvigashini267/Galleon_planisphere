@@ -1,6 +1,6 @@
 "use strict";
 
-const canvas = document.querySelector("#game-canvas");
+const canvas = document.querySelector("#gameCanvas");
 const context = canvas.getContext("2d");
 const status = document.querySelector("#game-status");
 
