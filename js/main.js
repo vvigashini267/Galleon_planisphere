@@ -424,19 +424,175 @@ function drawHull() {
   context.restore();
 }
 
-function drawDeckAndRailings() {
-  const deck = context.createLinearGradient(0, 261, 0, 296);
-  deck.addColorStop(0, "#745a3a");
-  deck.addColorStop(1, "#362c20");
-  context.fillStyle = deck;
+function drawLowerDeck() {
+  context.save();
   context.beginPath();
-  context.moveTo(187, 273);
-  context.lineTo(780, 273);
-  context.lineTo(764, 294);
-  context.lineTo(205, 294);
+  context.moveTo(332, 307);
+  context.lineTo(642, 307);
+  context.lineTo(615, 400);
+  context.lineTo(356, 400);
+  context.closePath();
+  context.clip();
+
+  const interior = context.createLinearGradient(0, 307, 0, 400);
+  interior.addColorStop(0, "rgba(12, 24, 25, 0.96)");
+  interior.addColorStop(0.55, "rgba(28, 35, 29, 0.97)");
+  interior.addColorStop(1, "rgba(77, 55, 33, 0.98)");
+  context.fillStyle = interior;
+  context.fillRect(328, 304, 318, 100);
+
+  context.fillStyle = "rgba(92, 75, 50, 0.6)";
+  context.beginPath();
+  context.moveTo(342, 309);
+  context.lineTo(632, 309);
+  context.lineTo(622, 350);
+  context.lineTo(349, 350);
   context.closePath();
   context.fill();
 
+  for (let board = 0; board < 6; board += 1) {
+    const y = 357 + board * 7;
+    const inset = Math.max(0, board - 1) * 2;
+    context.fillStyle = board % 2 === 0
+      ? "rgba(116, 83, 49, 0.48)"
+      : "rgba(65, 53, 38, 0.56)";
+    context.fillRect(350 + inset, y, 275 - inset * 2, 6);
+    context.strokeStyle = "rgba(17, 22, 20, 0.68)";
+    context.lineWidth = 1;
+    context.beginPath();
+    context.moveTo(348 + inset, y + 6);
+    context.lineTo(627 - inset, y + 6);
+    context.stroke();
+  }
+
+  context.fillStyle = "rgba(5, 16, 20, 0.94)";
+  context.beginPath();
+  context.roundRect(458, 316, 58, 45, 16);
+  context.fill();
+  context.strokeStyle = "rgba(145, 111, 69, 0.75)";
+  context.lineWidth = 3;
+  context.stroke();
+  context.strokeStyle = "rgba(173, 135, 82, 0.58)";
+  context.lineWidth = 2;
+  context.beginPath();
+  context.moveTo(468, 355);
+  context.lineTo(468, 328);
+  context.quadraticCurveTo(487, 312, 506, 328);
+  context.lineTo(506, 355);
+  context.stroke();
+
+  context.strokeStyle = "rgba(133, 100, 63, 0.78)";
+  context.lineWidth = 9;
+  for (const x of [373, 596]) {
+    context.beginPath();
+    context.moveTo(x, 309);
+    context.lineTo(x, 389);
+    context.stroke();
+    context.strokeStyle = "rgba(28, 24, 19, 0.85)";
+    context.lineWidth = 2;
+    context.beginPath();
+    context.moveTo(x + 6, 312);
+    context.lineTo(x + 6, 389);
+    context.stroke();
+    context.strokeStyle = "rgba(133, 100, 63, 0.78)";
+    context.lineWidth = 9;
+  }
+
+  context.fillStyle = "rgba(5, 15, 17, 0.72)";
+  context.beginPath();
+  context.moveTo(392, 374);
+  context.lineTo(410, 366);
+  context.lineTo(431, 372);
+  context.lineTo(424, 388);
+  context.lineTo(397, 390);
+  context.closePath();
+  context.fill();
+  context.restore();
+
+  context.strokeStyle = "rgba(20, 18, 15, 0.96)";
+  context.lineWidth = 10;
+  context.beginPath();
+  context.moveTo(333, 309);
+  context.lineTo(641, 309);
+  context.moveTo(337, 314);
+  context.lineTo(358, 398);
+  context.moveTo(637, 314);
+  context.lineTo(614, 398);
+  context.stroke();
+  context.strokeStyle = "rgba(153, 114, 70, 0.78)";
+  context.lineWidth = 3;
+  context.beginPath();
+  context.moveTo(337, 309);
+  context.lineTo(638, 309);
+  context.stroke();
+
+  context.textAlign = "center";
+  context.fillStyle = "rgba(217, 191, 139, 0.78)";
+  context.font = "600 8px system-ui, sans-serif";
+  context.letterSpacing = "1px";
+  context.fillText("LOWER HOLD", 486, 394);
+}
+
+function drawUpperDeck() {
+  context.save();
+  context.beginPath();
+  context.moveTo(187, 259);
+  context.lineTo(780, 259);
+  context.lineTo(764, 294);
+  context.lineTo(205, 294);
+  context.closePath();
+  context.clip();
+
+  const deck = context.createLinearGradient(0, 258, 0, 296);
+  deck.addColorStop(0, "#806342");
+  deck.addColorStop(0.48, "#5e482f");
+  deck.addColorStop(1, "#392c20");
+  context.fillStyle = deck;
+  context.fillRect(180, 256, 610, 42);
+
+  for (let plank = 0; plank < 7; plank += 1) {
+    const y = 259 + plank * 5;
+    context.fillStyle = plank % 2 === 0
+      ? "rgba(176, 132, 79, 0.16)"
+      : "rgba(35, 29, 21, 0.17)";
+    context.fillRect(185, y, 600, 4);
+    context.strokeStyle = "rgba(27, 24, 19, 0.58)";
+    context.lineWidth = 1;
+    context.beginPath();
+    context.moveTo(180, y + 4);
+    context.lineTo(790, y + 4);
+    context.stroke();
+
+    const seam = 225 + ((plank * 91) % 475);
+    context.strokeStyle = "rgba(24, 22, 18, 0.5)";
+    context.beginPath();
+    context.moveTo(seam, y + 1);
+    context.lineTo(seam + 1, y + 4);
+    context.stroke();
+  }
+  context.restore();
+
+  context.strokeStyle = "rgba(182, 143, 92, 0.8)";
+  context.lineWidth = 2;
+  context.beginPath();
+  context.moveTo(187, 259);
+  context.lineTo(780, 259);
+  context.stroke();
+  context.strokeStyle = "rgba(30, 25, 18, 0.88)";
+  context.lineWidth = 4;
+  context.beginPath();
+  context.moveTo(205, 294);
+  context.lineTo(764, 294);
+  context.stroke();
+
+  context.textAlign = "center";
+  context.fillStyle = "rgba(218, 187, 131, 0.78)";
+  context.font = "600 7px system-ui, sans-serif";
+  context.letterSpacing = "0.8px";
+  context.fillText("UPPER DECK", 260, 304);
+}
+
+function drawDeckAndRailings() {
   context.strokeStyle = "rgba(24, 22, 17, 0.85)";
   context.lineWidth = 3;
   context.beginPath();
@@ -491,6 +647,181 @@ function drawDeckAndRailings() {
   context.lineTo(562, 263);
   context.stroke();
   context.restore();
+}
+
+function drawDeckConnections() {
+  context.save();
+  context.strokeStyle = "#392c20";
+  context.lineCap = "square";
+  context.lineWidth = 6;
+  context.beginPath();
+  context.moveTo(615, 286);
+  context.lineTo(583, 335);
+  context.moveTo(630, 286);
+  context.lineTo(598, 335);
+  context.stroke();
+
+  context.strokeStyle = "rgba(173, 132, 79, 0.9)";
+  context.lineWidth = 3;
+  for (let step = 0; step < 7; step += 1) {
+    const progress = step / 7;
+    const centerX = 622 - progress * 32;
+    const y = 289 + progress * 43;
+    context.beginPath();
+    context.moveTo(centerX - 7, y);
+    context.lineTo(centerX + 8, y);
+    context.stroke();
+  }
+
+  context.strokeStyle = "#493622";
+  context.lineWidth = 4;
+  context.beginPath();
+  context.moveTo(359, 333);
+  context.lineTo(359, 382);
+  context.moveTo(376, 333);
+  context.lineTo(376, 382);
+  context.stroke();
+  context.strokeStyle = "rgba(178, 139, 85, 0.82)";
+  context.lineWidth = 2;
+  for (let rung = 0; rung < 6; rung += 1) {
+    const y = 338 + rung * 8;
+    context.beginPath();
+    context.moveTo(359, y);
+    context.lineTo(376, y);
+    context.stroke();
+  }
+
+  context.strokeStyle = "rgba(20, 18, 16, 0.75)";
+  context.lineWidth = 5;
+  context.beginPath();
+  context.moveTo(333, 318);
+  context.lineTo(349, 313);
+  context.moveTo(612, 321);
+  context.lineTo(630, 316);
+  context.stroke();
+  context.restore();
+}
+
+function drawBarrel(x, y, scale) {
+  const width = 25 * scale;
+  const height = 28 * scale;
+  context.save();
+  context.translate(x, y);
+  context.scale(scale, scale);
+  const barrel = context.createLinearGradient(-width, 0, width, 0);
+  barrel.addColorStop(0, "#30251a");
+  barrel.addColorStop(0.42, "#80603a");
+  barrel.addColorStop(0.7, "#5e452b");
+  barrel.addColorStop(1, "#261f18");
+  context.fillStyle = barrel;
+  context.beginPath();
+  context.moveTo(-width * 0.72, -height);
+  context.quadraticCurveTo(-width, -height * 0.45, -width * 0.75, 0);
+  context.lineTo(width * 0.75, 0);
+  context.quadraticCurveTo(width, -height * 0.45, width * 0.72, -height);
+  context.closePath();
+  context.fill();
+  context.strokeStyle = "#241d16";
+  context.lineWidth = 2;
+  context.stroke();
+  context.strokeStyle = "rgba(176, 139, 87, 0.82)";
+  context.lineWidth = 2;
+  for (const bandY of [-height * 0.78, -height * 0.25]) {
+    context.beginPath();
+    context.ellipse(0, bandY, width * 0.83, 3, 0, 0, Math.PI * 2);
+    context.stroke();
+  }
+  context.strokeStyle = "rgba(201, 164, 107, 0.42)";
+  context.lineWidth = 1;
+  for (const staveX of [-8, 0, 8]) {
+    context.beginPath();
+    context.moveTo(staveX, -height + 3);
+    context.quadraticCurveTo(staveX * 0.75, -height * 0.45, staveX, -2);
+    context.stroke();
+  }
+  context.restore();
+}
+
+function drawCrate(x, y, size) {
+  context.save();
+  context.fillStyle = "#493724";
+  context.fillRect(x, y - size, size, size);
+  context.strokeStyle = "#241d16";
+  context.lineWidth = 3;
+  context.strokeRect(x, y - size, size, size);
+  context.strokeStyle = "rgba(170, 129, 76, 0.75)";
+  context.lineWidth = 2;
+  context.beginPath();
+  context.moveTo(x + 3, y - size + 3);
+  context.lineTo(x + size - 3, y - 3);
+  context.moveTo(x + size - 3, y - size + 3);
+  context.lineTo(x + 3, y - 3);
+  context.stroke();
+  context.restore();
+}
+
+function drawDeckDecorations() {
+  drawBarrel(238, 282, 0.78);
+  drawCrate(273, 288, 18);
+  drawBarrel(554, 283, 0.65);
+
+  context.save();
+  context.strokeStyle = "rgba(179, 143, 91, 0.9)";
+  context.lineWidth = 2;
+  for (let coil = 0; coil < 3; coil += 1) {
+    context.beginPath();
+    context.ellipse(528, 285, 9 + coil * 2, 3 + coil * 0.6, 0, 0, Math.PI * 2);
+    context.stroke();
+  }
+  context.restore();
+
+  drawCrate(386, 385, 19);
+}
+
+function drawPuzzleArea(x, y, label, radius) {
+  context.save();
+  context.globalAlpha = 0.82;
+  context.strokeStyle = "rgba(118, 213, 192, 0.9)";
+  context.lineWidth = 1.5;
+  context.setLineDash([3, 3]);
+  context.beginPath();
+  context.arc(x, y, radius + 5, 0, Math.PI * 2);
+  context.stroke();
+  context.setLineDash([]);
+
+  context.strokeStyle = "rgba(225, 194, 123, 0.95)";
+  context.beginPath();
+  context.arc(x, y, radius, 0, Math.PI * 2);
+  context.stroke();
+  for (let point = 0; point < 8; point += 1) {
+    const angle = point * Math.PI / 4;
+    const inner = radius - 2;
+    const outer = radius + 2;
+    context.beginPath();
+    context.moveTo(x + Math.cos(angle) * inner, y + Math.sin(angle) * inner);
+    context.lineTo(x + Math.cos(angle) * outer, y + Math.sin(angle) * outer);
+    context.stroke();
+  }
+  context.fillStyle = "rgba(7, 27, 31, 0.9)";
+  context.beginPath();
+  context.arc(x, y, radius * 0.35, 0, Math.PI * 2);
+  context.fill();
+  context.fillStyle = "#e5ca86";
+  context.beginPath();
+  context.arc(x, y, 2, 0, Math.PI * 2);
+  context.fill();
+
+  context.textAlign = "center";
+  context.fillStyle = "#c8e3cf";
+  context.font = "600 7px system-ui, sans-serif";
+  context.letterSpacing = "0.8px";
+  context.fillText(label, x, y + radius + 13);
+  context.restore();
+}
+
+function drawPuzzleAreas() {
+  drawPuzzleArea(330, 275, "STAR-WHEEL", 10);
+  drawPuzzleArea(587, 359, "PLANISPHERE", 13);
 }
 
 function drawCabin() {
@@ -826,11 +1157,16 @@ function drawCoral() {
 
 function drawGalleon() {
   drawHull();
+  drawLowerDeck();
+  drawUpperDeck();
   drawDeckAndRailings();
+  drawDeckConnections();
   drawCabin();
   drawRopesAndSails();
   drawMasts();
   drawPortholesAndHatches();
+  drawDeckDecorations();
+  drawPuzzleAreas();
   drawHangingChains();
 }
 
