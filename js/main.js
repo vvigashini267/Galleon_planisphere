@@ -30,26 +30,26 @@ const lightRays = [
   { x: 642, drift: -58, topWidth: 20, bottomWidth: 142, depth: 0.72, phase: 3.9, opacity: 0.58 },
   { x: 825, drift: 42, topWidth: 14, bottomWidth: 126, depth: 0.8, phase: 5.2, opacity: 0.7 },
 ];
-const oceanParticles = Array.from({ length: 48 }, (_, index) => ({
-  x: 18 + ((index * 197 + 73) % (GAME_WIDTH - 36)),
-  y: 12 + ((index * 173 + 59) % (GAME_HEIGHT - 24)),
-  radius: 0.7 + (index % 4) * 0.42,
-  speed: 5 + (index % 7) * 1.7,
-  sway: 3 + (index % 5) * 2,
-  phase: index * 2.399,
-  opacity: 0.16 + (index % 4) * 0.06,
-}));
-const bubbles = [
-  { x: 104, y: 120, radius: 3, speed: 10, phase: 0 },
-  { x: 824, y: 153, radius: 5, speed: 8, phase: 33 },
-  { x: 770, y: 337, radius: 2, speed: 14, phase: 110 },
-  { x: 169, y: 365, radius: 4, speed: 9, phase: 180 },
-  { x: 705, y: 91, radius: 2, speed: 7, phase: 255 },
-  { x: 280, y: 272, radius: 6, speed: 11, phase: 310 },
-  { x: 505, y: 448, radius: 3, speed: 16, phase: 425 },
-  { x: 914, y: 402, radius: 4, speed: 12, phase: 495 },
-  { x: 390, y: 185, radius: 2, speed: 19, phase: 570 },
-];
+const ENVIRONMENT_LIMITS = Object.freeze({
+  dust: 48,
+  lightMotes: 12,
+  bubbles: 24,
+  debris: 8,
+  initialBubbles: 12,
+});
+const environment = {
+  dust: [],
+  lightMotes: [],
+  bubbles: [],
+  debris: [],
+  emitters: [
+    { x: 226, y: 418, interval: 1.25, timer: 0.15, foreground: true },
+    { x: 753, y: 409, interval: 1.6, timer: 0.7, foreground: false },
+    { x: 510, y: 436, interval: 1.45, timer: 0.35, foreground: true },
+  ],
+  currentX: 0,
+  initialized: false,
+};
 
 let currentGameState = GAME_STATES.MENU;
 let context = null;
@@ -70,6 +70,166 @@ const stateMessages = {
   [GAME_STATES.GAME_OVER]: "Your voyage has ended. Regroup and try again.",
   [GAME_STATES.VICTORY]: "The portal is open. The galleon has yielded its secret.",
 };
+
+function randomBetween(minimum, maximum) {
+  return minimum + Math.random() * (maximum - minimum);
+}
+
+function wrapPosition(value, minimum, maximum) {
+  const range = maximum - minimum;
+  return ((value - minimum) % range + range) % range + minimum;
+}
+
+function createDustParticle() {
+  return {
+    x: randomBetween(4, GAME_WIDTH - 4),
+    y: randomBetween(4, GAME_HEIGHT - 4),
+    radius: randomBetween(0.65, 1.65),
+    driftX: randomBetween(-3, 3),
+    driftY: randomBetween(-2.2, 1.2),
+    sway: randomBetween(1.5, 5),
+    phase: randomBetween(0, Math.PI * 2),
+    alpha: randomBetween(0.12, 0.3),
+    foreground: Math.random() < 0.34,
+  };
+}
+
+function createLightMote() {
+  return {
+    x: randomBetween(12, GAME_WIDTH - 12),
+    y: randomBetween(12, GAME_HEIGHT - 12),
+    radius: randomBetween(1.1, 2.2),
+    speedX: randomBetween(-4, 4),
+    speedY: randomBetween(-3, 2),
+    phase: randomBetween(0, Math.PI * 2),
+    twinkleSpeed: randomBetween(0.6, 1.5),
+    foreground: Math.random() < 0.5,
+  };
+}
+
+function resetBubble(bubble, emitter = null, randomStart = false) {
+  bubble.active = true;
+  bubble.radius = randomBetween(1.6, 5.8);
+  bubble.sourceX = emitter ? emitter.x : null;
+  bubble.sourceY = emitter ? emitter.y : null;
+  bubble.foreground = emitter ? emitter.foreground : Math.random() < 0.38;
+  bubble.x = emitter
+    ? wrapPosition(emitter.x + randomBetween(-8, 8), bubble.radius, GAME_WIDTH - bubble.radius)
+    : randomBetween(bubble.radius, GAME_WIDTH - bubble.radius);
+  bubble.y = randomStart
+    ? randomBetween(bubble.radius, GAME_HEIGHT - bubble.radius)
+    : emitter
+      ? wrapPosition(emitter.y + randomBetween(-5, 5), bubble.radius, GAME_HEIGHT - bubble.radius)
+      : GAME_HEIGHT - bubble.radius;
+  bubble.riseSpeed = randomBetween(10, 28);
+  bubble.driftSpeed = randomBetween(-3, 3);
+  bubble.phase = randomBetween(0, Math.PI * 2);
+}
+
+function createDebrisPiece() {
+  return {
+    x: randomBetween(20, GAME_WIDTH - 20),
+    y: randomBetween(110, GAME_HEIGHT - 45),
+    length: randomBetween(8, 20),
+    width: randomBetween(2, 5),
+    speedX: randomBetween(-5, 5),
+    speedY: randomBetween(-1.4, 1.4),
+    rotation: randomBetween(-Math.PI, Math.PI),
+    rotationSpeed: randomBetween(-0.12, 0.12),
+    phase: randomBetween(0, Math.PI * 2),
+    alpha: randomBetween(0.12, 0.27),
+    foreground: Math.random() < 0.4,
+  };
+}
+
+function initializeEnvironment() {
+  if (environment.initialized) {
+    return;
+  }
+
+  environment.dust = Array.from({ length: ENVIRONMENT_LIMITS.dust }, createDustParticle);
+  environment.lightMotes = Array.from({ length: ENVIRONMENT_LIMITS.lightMotes }, createLightMote);
+  environment.bubbles = Array.from({ length: ENVIRONMENT_LIMITS.bubbles }, () => ({ active: false }));
+  for (let bubble = 0; bubble < ENVIRONMENT_LIMITS.initialBubbles; bubble += 1) {
+    resetBubble(environment.bubbles[bubble], null, true);
+  }
+  environment.debris = Array.from({ length: ENVIRONMENT_LIMITS.debris }, createDebrisPiece);
+  environment.initialized = true;
+}
+
+function updateEnvironment(deltaTime) {
+  ambientTime += deltaTime;
+  environment.currentX = Math.sin(ambientTime * 0.24) * 4.5 +
+    Math.sin(ambientTime * 0.11 + 1.7) * 2;
+
+  for (const particle of environment.dust) {
+    particle.phase += deltaTime * 0.7;
+    particle.x = wrapPosition(
+      particle.x + (particle.driftX + environment.currentX) * deltaTime,
+      particle.radius,
+      GAME_WIDTH - particle.radius
+    );
+    particle.y = wrapPosition(
+      particle.y + (particle.driftY + Math.sin(particle.phase) * particle.sway) * deltaTime,
+      particle.radius,
+      GAME_HEIGHT - particle.radius
+    );
+  }
+
+  for (const mote of environment.lightMotes) {
+    mote.phase += deltaTime * mote.twinkleSpeed;
+    mote.x = wrapPosition(mote.x + (mote.speedX + environment.currentX * 0.65) * deltaTime, mote.radius, GAME_WIDTH - mote.radius);
+    mote.y = wrapPosition(mote.y + (mote.speedY + Math.sin(mote.phase) * 2) * deltaTime, mote.radius, GAME_HEIGHT - mote.radius);
+  }
+
+  for (const bubble of environment.bubbles) {
+    if (!bubble.active) {
+      continue;
+    }
+
+    bubble.phase += deltaTime;
+    bubble.y -= bubble.riseSpeed * deltaTime;
+    bubble.x = wrapPosition(
+      bubble.x + (environment.currentX * 0.35 + Math.sin(bubble.phase * 1.4) * bubble.driftSpeed) * deltaTime,
+      bubble.radius,
+      GAME_WIDTH - bubble.radius
+    );
+    if (bubble.y < -bubble.radius) {
+      const emitter = bubble.sourceX === null
+        ? null
+        : { x: bubble.sourceX, y: bubble.sourceY, foreground: bubble.foreground };
+      resetBubble(bubble, emitter);
+    }
+  }
+
+  for (const emitter of environment.emitters) {
+    emitter.timer += deltaTime;
+    while (emitter.timer >= emitter.interval) {
+      emitter.timer -= emitter.interval;
+      const inactiveBubble = environment.bubbles.find(bubble => !bubble.active);
+      if (!inactiveBubble) {
+        break;
+      }
+      resetBubble(inactiveBubble, emitter);
+    }
+  }
+
+  for (const piece of environment.debris) {
+    piece.phase += deltaTime;
+    piece.x += (piece.speedX + environment.currentX * 0.4) * deltaTime;
+    piece.y = wrapPosition(
+      piece.y + (piece.speedY + Math.sin(piece.phase) * 1.2) * deltaTime,
+      20,
+      GAME_HEIGHT - 20
+    );
+    piece.rotation += piece.rotationSpeed * deltaTime;
+    if (piece.x < -piece.length) {
+      piece.x = GAME_WIDTH + piece.length;
+    } else if (piece.x > GAME_WIDTH + piece.length) {
+      piece.x = -piece.length;
+    }
+  }
+}
 
 function showCanvasFallback(message) {
   const container = canvas ? canvas.parentElement : gameContainer;
@@ -255,6 +415,141 @@ function drawDistantSilhouettes() {
   context.restore();
 }
 
+function drawWaterCurrents() {
+  const streaks = [
+    { y: 112, width: 76, speed: 10, phase: 24 },
+    { y: 176, width: 48, speed: 15, phase: 231 },
+    { y: 238, width: 92, speed: 8, phase: 510 },
+    { y: 322, width: 62, speed: 12, phase: 371 },
+    { y: 447, width: 84, speed: 9, phase: 92 },
+    { y: 385, width: 54, speed: 14, phase: 640 },
+  ];
+
+  context.save();
+  context.lineWidth = 1;
+  for (const streak of streaks) {
+    const xRange = GAME_WIDTH - streak.width;
+    const x = (ambientTime * streak.speed + streak.phase) % xRange;
+    const drift = Math.sin(ambientTime * 0.45 + streak.phase) * 3;
+    context.globalAlpha = 0.12 + Math.sin(ambientTime * 0.7 + streak.phase) * 0.035;
+    context.strokeStyle = "#78bcb0";
+    context.beginPath();
+    context.moveTo(x, streak.y);
+    context.bezierCurveTo(
+      x + streak.width * 0.32,
+      streak.y - 2 + drift,
+      x + streak.width * 0.68,
+      streak.y + 2 - drift,
+      x + streak.width,
+      streak.y
+    );
+    context.stroke();
+  }
+  context.restore();
+}
+
+function drawDustParticles(foreground) {
+  context.save();
+  for (const particle of environment.dust) {
+    if (particle.foreground !== foreground) {
+      continue;
+    }
+
+    context.globalAlpha = particle.alpha * 0.18;
+    context.fillStyle = "#aad6cf";
+    context.beginPath();
+    context.arc(particle.x, particle.y, particle.radius * 2.8, 0, Math.PI * 2);
+    context.fill();
+    context.globalAlpha = particle.alpha;
+    context.beginPath();
+    context.arc(particle.x, particle.y, particle.radius, 0, Math.PI * 2);
+    context.fill();
+  }
+  context.restore();
+}
+
+function drawLightParticles(foreground) {
+  context.save();
+  context.globalCompositeOperation = "screen";
+  for (const mote of environment.lightMotes) {
+    if (mote.foreground !== foreground) {
+      continue;
+    }
+
+    const pulse = 0.38 + (Math.sin(mote.phase) + 1) * 0.22;
+    context.globalAlpha = pulse * 0.18;
+    context.fillStyle = "#70d9c4";
+    context.beginPath();
+    context.arc(mote.x, mote.y, mote.radius * 3.6, 0, Math.PI * 2);
+    context.fill();
+    context.globalAlpha = pulse;
+    context.beginPath();
+    context.arc(mote.x, mote.y, mote.radius * 0.7, 0, Math.PI * 2);
+    context.fill();
+  }
+  context.restore();
+}
+
+function drawBubbles(foreground) {
+  context.save();
+  for (const bubble of environment.bubbles) {
+    if (!bubble.active || bubble.foreground !== foreground) {
+      continue;
+    }
+
+    const shimmer = 0.34 + (Math.sin(bubble.phase * 2.2) + 1) * 0.09;
+    context.globalAlpha = shimmer * 0.22;
+    context.fillStyle = "#79d6c6";
+    context.beginPath();
+    context.arc(bubble.x, bubble.y, bubble.radius * 2.5, 0, Math.PI * 2);
+    context.fill();
+    context.globalAlpha = shimmer;
+    context.strokeStyle = "#8fc7bd";
+    context.lineWidth = 1;
+    context.beginPath();
+    context.arc(bubble.x, bubble.y, bubble.radius, 0, Math.PI * 2);
+    context.stroke();
+
+    context.globalAlpha = shimmer * 0.8;
+    context.fillStyle = "#d5eee0";
+    context.beginPath();
+    context.arc(
+      bubble.x - bubble.radius * 0.28,
+      bubble.y - bubble.radius * 0.3,
+      Math.max(0.7, bubble.radius * 0.18),
+      0,
+      Math.PI * 2
+    );
+    context.fill();
+  }
+  context.restore();
+}
+
+function drawFloatingDebris(foreground) {
+  context.save();
+  for (const piece of environment.debris) {
+    if (piece.foreground !== foreground) {
+      continue;
+    }
+
+    context.save();
+    context.translate(piece.x, piece.y);
+    context.rotate(piece.rotation);
+    context.globalAlpha = piece.alpha;
+    context.fillStyle = "#896b48";
+    context.beginPath();
+    context.moveTo(-piece.length / 2, -piece.width / 2);
+    context.lineTo(piece.length * 0.28, -piece.width / 2);
+    context.lineTo(piece.length / 2, 0);
+    context.lineTo(piece.length * 0.18, piece.width / 2);
+    context.lineTo(-piece.length / 2, piece.width / 2);
+    context.closePath();
+    context.fill();
+    context.restore();
+  }
+  context.restore();
+}
+
 function drawOceanEnvironment() {
   const floor = context.createLinearGradient(0, 420, 0, GAME_HEIGHT);
   floor.addColorStop(0, "rgba(19, 75, 74, 0)");
@@ -273,47 +568,20 @@ function drawOceanEnvironment() {
     context.bezierCurveTo(650, y - 15, 790, y + 16, GAME_WIDTH, y - 2);
     context.stroke();
   }
-
-  for (const particle of oceanParticles) {
-    const travelRange = GAME_HEIGHT - particle.radius * 2;
-    const y = particle.radius + (
-      (particle.y - particle.radius - ambientTime * particle.speed % travelRange + travelRange) % travelRange
-    );
-    const x = particle.x + Math.sin(ambientTime * 0.32 + particle.phase) * particle.sway;
-    context.globalAlpha = particle.opacity * 0.28;
-    context.fillStyle = "#b5d8c8";
-    context.beginPath();
-    context.arc(x, y, particle.radius * 3.2, 0, Math.PI * 2);
-    context.fill();
-    context.globalAlpha = particle.opacity;
-    context.beginPath();
-    context.arc(x, y, particle.radius, 0, Math.PI * 2);
-    context.fill();
-  }
-
-  for (const bubble of bubbles) {
-    const travel = (ambientTime * bubble.speed + bubble.phase) % (GAME_HEIGHT - bubble.radius * 2);
-    const y = GAME_HEIGHT - bubble.radius - travel;
-    const x = bubble.x + Math.sin(ambientTime * 0.55 + bubble.phase) * 5;
-    context.globalAlpha = 0.12;
-    context.fillStyle = "#79d6c6";
-    context.beginPath();
-    context.arc(x, y, bubble.radius * 2.4, 0, Math.PI * 2);
-    context.fill();
-    context.globalAlpha = 0.42 + Math.sin(ambientTime * 0.7 + bubble.phase) * 0.12;
-    context.strokeStyle = "#8fc7bd";
-    context.lineWidth = 1;
-    context.beginPath();
-    context.arc(x, y, bubble.radius, 0, Math.PI * 2);
-    context.stroke();
-
-    context.globalAlpha = 0.35;
-    context.fillStyle = "#d5eee0";
-    context.beginPath();
-    context.arc(x - bubble.radius * 0.28, y - bubble.radius * 0.3, Math.max(0.7, bubble.radius * 0.18), 0, Math.PI * 2);
-    context.fill();
-  }
   context.restore();
+
+  drawWaterCurrents();
+  drawDustParticles(false);
+  drawLightParticles(false);
+  drawBubbles(false);
+  drawFloatingDebris(false);
+}
+
+function drawForegroundEnvironment() {
+  drawDustParticles(true);
+  drawLightParticles(true);
+  drawBubbles(true);
+  drawFloatingDebris(true);
 }
 
 function drawSeafloor() {
@@ -356,7 +624,7 @@ function drawSeafloor() {
     [742, 505, 32, 3.3],
     [886, 508, 27, 4.7],
   ]) {
-    const sway = Math.sin(ambientTime * 0.6 + phase) * 7;
+    const sway = Math.sin(ambientTime * 0.6 + phase) * 7 + environment.currentX * 0.35;
     context.strokeStyle = "rgba(54, 111, 87, 0.56)";
     context.beginPath();
     context.moveTo(x, y);
@@ -1157,7 +1425,7 @@ function drawSeaGrowth() {
     [841, 503, 60, 2.2],
     [124, 506, 47, 5.2],
   ]) {
-    const sway = Math.sin(ambientTime * 0.7 + phase) * 8;
+    const sway = Math.sin(ambientTime * 0.7 + phase) * 8 + environment.currentX * 0.55;
     context.strokeStyle = "rgba(58, 127, 91, 0.76)";
     context.lineWidth = 3;
     context.beginPath();
@@ -1323,7 +1591,7 @@ function renderGameObjects() {
 }
 
 function update(deltaTime) {
-  ambientTime += deltaTime;
+  updateEnvironment(deltaTime);
   if (currentGameState !== GAME_STATES.PLAYING) {
     return;
   }
@@ -1378,6 +1646,7 @@ function render() {
   drawSeafloor();
   drawSeaGrowth();
   drawCoral();
+  drawForegroundEnvironment();
   drawPlanisphere();
   renderGameObjects();
   drawStateOverlay();
@@ -1553,6 +1822,7 @@ function initializeGame() {
     return;
   }
 
+  initializeEnvironment();
   document.getElementById("playGameButton").addEventListener("click", startGame);
   pauseButton.addEventListener("click", () => {
     if (currentGameState === GAME_STATES.PLAYING) {
@@ -1582,6 +1852,15 @@ window.SunkenGalleonGame = Object.freeze({
   },
   get ambientSeconds() {
     return ambientTime;
+  },
+  get environmentCounts() {
+    return {
+      dust: environment.dust.length,
+      lightMotes: environment.lightMotes.length,
+      activeBubbles: environment.bubbles.filter(bubble => bubble.active).length,
+      bubbleCapacity: ENVIRONMENT_LIMITS.bubbles,
+      debris: environment.debris.length,
+    };
   },
   start: startGame,
   pause: pauseGame,
