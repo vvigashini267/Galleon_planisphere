@@ -195,6 +195,20 @@ body::after {
   content: "";
 }
 
+.canvas-error {
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  padding: 24px;
+  background: rgba(4, 19, 27, 0.92);
+  color: var(--gold-bright);
+  font: 600 1rem/1.5 system-ui, sans-serif;
+  text-align: center;
+}
+
 #gameCanvas {
   display: block;
   width: 100%;
