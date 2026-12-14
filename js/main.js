@@ -307,6 +307,533 @@ function drawSeafloor() {
   context.restore();
 }
 
+function traceHullPath() {
+  context.beginPath();
+  context.moveTo(164, 278);
+  context.lineTo(795, 278);
+  context.lineTo(779, 324);
+  context.lineTo(742, 359);
+  context.lineTo(676, 391);
+  context.lineTo(588, 418);
+  context.lineTo(485, 433);
+  context.lineTo(374, 426);
+  context.lineTo(279, 400);
+  context.lineTo(211, 367);
+  context.lineTo(178, 328);
+  context.closePath();
+}
+
+function drawHull() {
+  context.save();
+  context.shadowColor = "rgba(0, 0, 0, 0.6)";
+  context.shadowBlur = 22;
+  context.shadowOffsetY = 13;
+  traceHullPath();
+  const hullGradient = context.createLinearGradient(0, 276, 0, 436);
+  hullGradient.addColorStop(0, "#705438");
+  hullGradient.addColorStop(0.35, "#493723");
+  hullGradient.addColorStop(1, "#211d19");
+  context.fillStyle = hullGradient;
+  context.fill();
+  context.restore();
+
+  context.save();
+  traceHullPath();
+  context.clip();
+  const plankColors = [
+    "rgba(139, 103, 63, 0.5)",
+    "rgba(66, 52, 36, 0.32)",
+    "rgba(120, 83, 53, 0.38)",
+    "rgba(51, 45, 34, 0.4)",
+    "rgba(107, 76, 48, 0.36)",
+    "rgba(42, 42, 34, 0.44)",
+    "rgba(91, 67, 45, 0.42)",
+    "rgba(37, 39, 33, 0.48)",
+  ];
+
+  context.lineWidth = 1.4;
+  for (let plank = 0; plank < plankColors.length; plank += 1) {
+    const y = 282 + plank * 19;
+    context.fillStyle = plankColors[plank];
+    context.fillRect(150, y, 670, 18);
+    context.strokeStyle = "rgba(14, 19, 17, 0.62)";
+    context.beginPath();
+    context.moveTo(145, y + 18);
+    context.bezierCurveTo(340, y + 14, 570, y + 22, 820, y + 16);
+    context.stroke();
+
+    const seam = 204 + ((plank * 113) % 500);
+    context.strokeStyle = "rgba(20, 23, 19, 0.56)";
+    context.beginPath();
+    context.moveTo(seam, y + 2);
+    context.lineTo(seam - 2, y + 16);
+    context.stroke();
+
+    context.fillStyle = "rgba(207, 165, 104, 0.28)";
+    for (const boltX of [seam - 13, seam + 13]) {
+      context.beginPath();
+      context.arc(boltX, y + 9, 1.5, 0, Math.PI * 2);
+      context.fill();
+    }
+  }
+
+  context.fillStyle = "rgba(8, 21, 22, 0.82)";
+  context.beginPath();
+  context.ellipse(282, 356, 18, 10, -0.18, 0, Math.PI * 2);
+  context.fill();
+  context.beginPath();
+  context.ellipse(688, 377, 13, 8, 0.25, 0, Math.PI * 2);
+  context.fill();
+  context.restore();
+
+  traceHullPath();
+  context.lineWidth = 4;
+  context.strokeStyle = "#34291f";
+  context.stroke();
+  traceHullPath();
+  context.lineWidth = 1;
+  context.strokeStyle = "rgba(176, 138, 91, 0.65)";
+  context.stroke();
+
+  context.save();
+  context.strokeStyle = "rgba(21, 20, 17, 0.8)";
+  context.lineWidth = 2;
+  for (const [x, y] of [[225, 344], [307, 385], [650, 388], [729, 350]]) {
+    context.beginPath();
+    context.moveTo(x, y);
+    context.lineTo(x + 9, y + 4);
+    context.lineTo(x + 5, y + 11);
+    context.lineTo(x + 15, y + 17);
+    context.stroke();
+  }
+
+  context.strokeStyle = "rgba(170, 130, 82, 0.62)";
+  context.lineWidth = 3;
+  context.beginPath();
+  context.moveTo(170, 305);
+  context.lineTo(150, 316);
+  context.lineTo(179, 320);
+  context.lineTo(161, 331);
+  context.stroke();
+  context.beginPath();
+  context.moveTo(780, 302);
+  context.lineTo(805, 293);
+  context.lineTo(784, 315);
+  context.lineTo(812, 319);
+  context.stroke();
+  context.restore();
+}
+
+function drawDeckAndRailings() {
+  const deck = context.createLinearGradient(0, 261, 0, 296);
+  deck.addColorStop(0, "#745a3a");
+  deck.addColorStop(1, "#362c20");
+  context.fillStyle = deck;
+  context.beginPath();
+  context.moveTo(187, 273);
+  context.lineTo(780, 273);
+  context.lineTo(764, 294);
+  context.lineTo(205, 294);
+  context.closePath();
+  context.fill();
+
+  context.strokeStyle = "rgba(24, 22, 17, 0.85)";
+  context.lineWidth = 3;
+  context.beginPath();
+  context.moveTo(204, 282);
+  context.lineTo(765, 282);
+  context.stroke();
+  context.strokeStyle = "rgba(185, 143, 88, 0.75)";
+  context.lineWidth = 2;
+  context.beginPath();
+  context.moveTo(210, 269);
+  context.lineTo(756, 269);
+  context.stroke();
+
+  context.strokeStyle = "#553e28";
+  context.lineWidth = 5;
+  for (const x of [226, 263, 302, 354, 390, 568, 612, 669, 716, 751]) {
+    const railHeight = x > 680 ? 23 : 15;
+    context.beginPath();
+    context.moveTo(x, 281);
+    context.lineTo(x, 281 - railHeight);
+    context.stroke();
+  }
+
+  context.strokeStyle = "#80613d";
+  context.lineWidth = 4;
+  context.beginPath();
+  context.moveTo(218, 263);
+  context.lineTo(390, 263);
+  context.stroke();
+  context.beginPath();
+  context.moveTo(568, 263);
+  context.lineTo(755, 263);
+  context.stroke();
+
+  context.strokeStyle = "rgba(34, 27, 19, 0.8)";
+  context.lineWidth = 7;
+  context.beginPath();
+  context.moveTo(282, 292);
+  context.lineTo(308, 328);
+  context.moveTo(711, 292);
+  context.lineTo(685, 330);
+  context.stroke();
+
+  context.save();
+  context.setLineDash([7, 5]);
+  context.strokeStyle = "rgba(34, 27, 19, 0.8)";
+  context.lineWidth = 4;
+  context.beginPath();
+  context.moveTo(394, 263);
+  context.lineTo(417, 263);
+  context.moveTo(536, 263);
+  context.lineTo(562, 263);
+  context.stroke();
+  context.restore();
+}
+
+function drawCabin() {
+  const cabinGradient = context.createLinearGradient(0, 202, 0, 280);
+  cabinGradient.addColorStop(0, "#796044");
+  cabinGradient.addColorStop(1, "#35291d");
+  context.fillStyle = cabinGradient;
+  context.beginPath();
+  context.moveTo(625, 271);
+  context.lineTo(637, 226);
+  context.lineTo(658, 216);
+  context.lineTo(659, 201);
+  context.lineTo(681, 217);
+  context.lineTo(705, 207);
+  context.lineTo(724, 219);
+  context.lineTo(750, 215);
+  context.lineTo(773, 239);
+  context.lineTo(773, 278);
+  context.closePath();
+  context.fill();
+  context.strokeStyle = "rgba(28, 23, 17, 0.95)";
+  context.lineWidth = 4;
+  context.stroke();
+
+  context.strokeStyle = "rgba(169, 131, 84, 0.55)";
+  context.lineWidth = 2;
+  for (const y of [239, 251]) {
+    context.beginPath();
+    context.moveTo(642, y);
+    context.lineTo(768, y + 2);
+    context.stroke();
+  }
+
+  for (const x of [665, 700, 735]) {
+    context.fillStyle = "#132a2b";
+    context.beginPath();
+    context.roundRect(x, 228, 15, 20, 6);
+    context.fill();
+    context.strokeStyle = "#a17c4d";
+    context.lineWidth = 2;
+    context.stroke();
+    context.fillStyle = "rgba(123, 177, 154, 0.45)";
+    context.fillRect(x + 3, 232, 9, 11);
+    context.strokeStyle = "rgba(37, 28, 19, 0.9)";
+    context.lineWidth = 1;
+    context.beginPath();
+    context.moveTo(x + 7.5, 229);
+    context.lineTo(x + 7.5, 247);
+    context.moveTo(x, 238);
+    context.lineTo(x + 15, 238);
+    context.stroke();
+  }
+
+  context.fillStyle = "#241d17";
+  context.beginPath();
+  context.roundRect(637, 246, 21, 36, 8);
+  context.fill();
+  context.strokeStyle = "#a98553";
+  context.lineWidth = 2;
+  context.stroke();
+  context.fillStyle = "#c29b5d";
+  context.beginPath();
+  context.arc(652, 265, 1.8, 0, Math.PI * 2);
+  context.fill();
+
+  context.strokeStyle = "rgba(28, 22, 17, 0.9)";
+  context.lineWidth = 4;
+  context.beginPath();
+  context.moveTo(648, 204);
+  context.lineTo(645, 194);
+  context.lineTo(655, 199);
+  context.moveTo(725, 218);
+  context.lineTo(736, 202);
+  context.lineTo(743, 222);
+  context.stroke();
+}
+
+function drawRopesAndSails() {
+  context.save();
+  context.lineWidth = 1.5;
+  context.strokeStyle = "rgba(145, 128, 94, 0.62)";
+  for (const [startX, startY, endX, endY] of [
+    [331, 154, 224, 270],
+    [331, 154, 414, 274],
+    [482, 93, 362, 270],
+    [482, 93, 595, 271],
+    [625, 145, 572, 270],
+    [625, 145, 755, 266],
+  ]) {
+    context.beginPath();
+    context.moveTo(startX, startY);
+    context.quadraticCurveTo((startX + endX) / 2 + 12, (startY + endY) / 2, endX, endY);
+    context.stroke();
+  }
+
+  context.fillStyle = "rgba(137, 160, 143, 0.17)";
+  context.strokeStyle = "rgba(143, 160, 137, 0.24)";
+  context.lineWidth = 1;
+  context.beginPath();
+  context.moveTo(345, 169);
+  context.lineTo(412, 178);
+  context.lineTo(400, 213);
+  context.lineTo(388, 204);
+  context.lineTo(378, 220);
+  context.lineTo(366, 207);
+  context.lineTo(354, 215);
+  context.closePath();
+  context.fill();
+  context.stroke();
+
+  context.beginPath();
+  context.moveTo(500, 143);
+  context.lineTo(584, 150);
+  context.lineTo(570, 190);
+  context.lineTo(559, 183);
+  context.lineTo(547, 198);
+  context.lineTo(535, 184);
+  context.lineTo(522, 193);
+  context.closePath();
+  context.fill();
+  context.stroke();
+
+  context.setLineDash([5, 5]);
+  context.strokeStyle = "rgba(165, 139, 94, 0.7)";
+  context.beginPath();
+  context.moveTo(390, 177);
+  context.lineTo(402, 151);
+  context.moveTo(545, 150);
+  context.lineTo(558, 127);
+  context.stroke();
+  context.restore();
+}
+
+function drawMasts() {
+  context.save();
+  context.lineCap = "square";
+  for (const [x1, y1, x2, y2, width] of [
+    [331, 272, 335, 152, 13],
+    [482, 274, 477, 101, 18],
+    [625, 272, 629, 145, 13],
+  ]) {
+    context.strokeStyle = "rgba(18, 18, 15, 0.9)";
+    context.lineWidth = width + 5;
+    context.beginPath();
+    context.moveTo(x1, y1);
+    context.lineTo(x2, y2);
+    context.stroke();
+    context.strokeStyle = "#60452b";
+    context.lineWidth = width;
+    context.beginPath();
+    context.moveTo(x1, y1);
+    context.lineTo(x2, y2);
+    context.stroke();
+    context.strokeStyle = "rgba(188, 145, 89, 0.56)";
+    context.lineWidth = 2;
+    context.beginPath();
+    context.moveTo(x1 - width * 0.23, y1);
+    context.lineTo(x2 - width * 0.23, y2);
+    context.stroke();
+  }
+
+  for (const [x1, y1, x2, y2] of [
+    [285, 184, 389, 188],
+    [427, 135, 536, 141],
+    [576, 178, 679, 181],
+  ]) {
+    context.strokeStyle = "#523c29";
+    context.lineWidth = 8;
+    context.beginPath();
+    context.moveTo(x1, y1);
+    context.lineTo(x2, y2);
+    context.stroke();
+    context.strokeStyle = "rgba(183, 142, 91, 0.48)";
+    context.lineWidth = 1.5;
+    context.beginPath();
+    context.moveTo(x1, y1 - 2);
+    context.lineTo(x2, y2 - 2);
+    context.stroke();
+  }
+
+  context.strokeStyle = "#372b20";
+  context.lineWidth = 9;
+  context.beginPath();
+  context.moveTo(477, 102);
+  context.lineTo(469, 84);
+  context.lineTo(480, 73);
+  context.lineTo(471, 63);
+  context.stroke();
+  context.strokeStyle = "rgba(150, 119, 78, 0.8)";
+  context.lineWidth = 2;
+  context.beginPath();
+  context.moveTo(477, 92);
+  context.lineTo(464, 88);
+  context.stroke();
+  context.restore();
+}
+
+function drawPortholesAndHatches() {
+  for (const [x, y, radius] of [
+    [239, 352, 8],
+    [335, 384, 7],
+    [413, 402, 8],
+    [556, 399, 7],
+    [641, 377, 8],
+    [727, 344, 7],
+  ]) {
+    context.fillStyle = "#241d16";
+    context.beginPath();
+    context.arc(x, y, radius + 3, 0, Math.PI * 2);
+    context.fill();
+    context.strokeStyle = "#99754a";
+    context.lineWidth = 2;
+    context.stroke();
+    context.fillStyle = "rgba(58, 112, 111, 0.72)";
+    context.beginPath();
+    context.arc(x, y, radius - 1, 0, Math.PI * 2);
+    context.fill();
+    context.fillStyle = "rgba(185, 214, 188, 0.55)";
+    context.beginPath();
+    context.arc(x - radius * 0.3, y - radius * 0.35, 1.8, 0, Math.PI * 2);
+    context.fill();
+  }
+
+  context.fillStyle = "#35271b";
+  context.beginPath();
+  context.roundRect(441, 277, 43, 19, 5);
+  context.fill();
+  context.strokeStyle = "#a07a4b";
+  context.lineWidth = 2;
+  context.stroke();
+  context.strokeStyle = "rgba(12, 19, 17, 0.82)";
+  context.lineWidth = 1;
+  for (let plank = 1; plank < 4; plank += 1) {
+    context.beginPath();
+    context.moveTo(443, 278 + plank * 4);
+    context.lineTo(482, 278 + plank * 4);
+    context.stroke();
+  }
+}
+
+function drawHangingChains() {
+  context.save();
+  for (const [x, startY, links] of [[224, 284, 15], [752, 282, 13]]) {
+    for (let link = 0; link < links; link += 1) {
+      const y = startY + link * 8;
+      context.strokeStyle = link % 2 === 0
+        ? "rgba(63, 58, 42, 0.88)"
+        : "rgba(135, 111, 71, 0.8)";
+      context.lineWidth = 2;
+      context.beginPath();
+      context.ellipse(x + Math.sin(link * 0.45) * 1.5, y, 3, 5, link % 2 ? 0.3 : -0.3, 0, Math.PI * 2);
+      context.stroke();
+    }
+  }
+  context.restore();
+}
+
+function drawSeaGrowth() {
+  context.save();
+  context.lineCap = "round";
+  for (const [x, baseY, height, phase] of [
+    [192, 390, 47, 0.4],
+    [265, 415, 34, 1.8],
+    [703, 405, 42, 2.6],
+    [785, 375, 53, 4.1],
+    [841, 503, 60, 2.2],
+    [124, 506, 47, 5.2],
+  ]) {
+    const sway = Math.sin(ambientTime * 0.7 + phase) * 8;
+    context.strokeStyle = "rgba(58, 127, 91, 0.76)";
+    context.lineWidth = 3;
+    context.beginPath();
+    context.moveTo(x, baseY);
+    context.bezierCurveTo(x + sway, baseY - height * 0.4, x - sway, baseY - height * 0.7, x + sway, baseY - height);
+    context.stroke();
+
+    context.strokeStyle = "rgba(77, 148, 105, 0.62)";
+    context.lineWidth = 2;
+    for (const side of [-1, 1]) {
+      for (let leaf = 1; leaf <= 3; leaf += 1) {
+        const leafY = baseY - height * (leaf / 4);
+        context.beginPath();
+        context.moveTo(x, leafY);
+        context.quadraticCurveTo(x + side * 8, leafY - 5, x + side * 14 + sway * 0.2, leafY - 9);
+        context.stroke();
+      }
+    }
+  }
+  context.restore();
+}
+
+function drawCoral() {
+  context.save();
+  context.lineCap = "round";
+  for (const [x, y, scale, hue] of [
+    [70, 503, 1, "#a86e67"],
+    [294, 507, 0.78, "#8d7863"],
+    [671, 510, 0.86, "#b27668"],
+    [898, 499, 1.12, "#9a6e78"],
+  ]) {
+    context.strokeStyle = hue;
+    context.lineWidth = 4 * scale;
+    context.beginPath();
+    context.moveTo(x, y);
+    context.lineTo(x, y - 25 * scale);
+    context.moveTo(x, y - 11 * scale);
+    context.lineTo(x - 11 * scale, y - 22 * scale);
+    context.lineTo(x - 13 * scale, y - 34 * scale);
+    context.moveTo(x, y - 16 * scale);
+    context.lineTo(x + 12 * scale, y - 26 * scale);
+    context.lineTo(x + 14 * scale, y - 39 * scale);
+    context.moveTo(x - 11 * scale, y - 22 * scale);
+    context.lineTo(x - 20 * scale, y - 28 * scale);
+    context.moveTo(x + 12 * scale, y - 26 * scale);
+    context.lineTo(x + 22 * scale, y - 33 * scale);
+    context.stroke();
+
+    context.fillStyle = "rgba(202, 157, 121, 0.78)";
+    for (const [tipX, tipY] of [
+      [x, y - 25 * scale],
+      [x - 13 * scale, y - 34 * scale],
+      [x + 14 * scale, y - 39 * scale],
+      [x - 20 * scale, y - 28 * scale],
+      [x + 22 * scale, y - 33 * scale],
+    ]) {
+      context.beginPath();
+      context.arc(tipX, tipY, 2.2 * scale, 0, Math.PI * 2);
+      context.fill();
+    }
+  }
+  context.restore();
+}
+
+function drawGalleon() {
+  drawHull();
+  drawDeckAndRailings();
+  drawCabin();
+  drawRopesAndSails();
+  drawMasts();
+  drawPortholesAndHatches();
+  drawHangingChains();
+}
+
 function drawPlanisphere() {
   const centerX = GAME_WIDTH / 2;
   const centerY = GAME_HEIGHT / 2;
@@ -401,7 +928,10 @@ function render() {
   drawBackground();
   drawDistantSilhouettes();
   drawOceanEnvironment();
+  drawGalleon();
   drawSeafloor();
+  drawSeaGrowth();
+  drawCoral();
   drawPlanisphere();
   renderGameObjects();
   drawStateOverlay();
