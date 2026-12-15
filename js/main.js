@@ -46,10 +46,24 @@ const player = {
   speed: 120,
   facing: 1,
   moving: false,
+  animationMode: "idle",
+  animationWeights: { idle: 1, walk: 0, swim: 0 },
+  animationTarget: { idle: 1, walk: 0, swim: 0 },
+  animationDirectionX: 0,
+  animationDirectionY: 0,
   animationTime: 0,
   animationPhase: 0.8,
   updateAmbient(deltaTime) {
+    if (currentGameState === GAME_STATES.PAUSED) {
+      return;
+    }
+
     this.animationTime += deltaTime;
+    const blend = 1 - Math.exp(-deltaTime * 9);
+    for (const mode of ["idle", "walk", "swim"]) {
+      this.animationWeights[mode] +=
+        (this.animationTarget[mode] - this.animationWeights[mode]) * blend;
+    }
   },
   update(deltaTime) {
     const horizontal = Number(pressedKeys.has("d") || pressedKeys.has("arrowright")) -
@@ -57,17 +71,21 @@ const player = {
     const vertical = Number(pressedKeys.has("s") || pressedKeys.has("arrowdown")) -
       Number(pressedKeys.has("w") || pressedKeys.has("arrowup"));
     const magnitude = Math.hypot(horizontal, vertical);
-    this.moving = magnitude > 0;
     this.velocityX = magnitude ? (horizontal / magnitude) * this.speed : 0;
     this.velocityY = magnitude ? (vertical / magnitude) * this.speed : 0;
     if (!magnitude) {
+      this.moving = false;
+      this.animationDirectionX = 0;
+      this.animationDirectionY = 0;
+      this.animationMode = "idle";
+      this.animationTarget.idle = 1;
+      this.animationTarget.walk = 0;
+      this.animationTarget.swim = 0;
       return;
     }
 
-    if (horizontal !== 0) {
-      this.facing = Math.sign(horizontal);
-    }
-
+    const previousX = this.x;
+    const previousY = this.y;
     const stepX = this.velocityX * deltaTime;
     const stepY = this.velocityY * deltaTime;
     if (isPlayerPositionWalkable(this.x + stepX, this.y)) {
@@ -76,6 +94,29 @@ const player = {
     if (isPlayerPositionWalkable(this.x, this.y + stepY)) {
       this.y += stepY;
     }
+
+    const movedX = this.x - previousX;
+    const movedY = this.y - previousY;
+    const movedDistance = Math.hypot(movedX, movedY);
+    this.moving = movedDistance > 0.001;
+    this.animationDirectionX = this.moving ? movedX / movedDistance : 0;
+    this.animationDirectionY = this.moving ? movedY / movedDistance : 0;
+
+    if (!this.moving) {
+      this.animationMode = "idle";
+      this.animationTarget.idle = 1;
+      this.animationTarget.walk = 0;
+      this.animationTarget.swim = 0;
+      return;
+    }
+
+    if (movedX !== 0) {
+      this.facing = Math.sign(movedX);
+    }
+    this.animationTarget.idle = 0;
+    this.animationTarget.walk = Math.abs(movedX) / movedDistance;
+    this.animationTarget.swim = Math.abs(movedY) / movedDistance;
+    this.animationMode = this.animationTarget.swim > this.animationTarget.walk ? "swim" : "walk";
   },
   reset() {
     this.x = this.spawnX;
@@ -84,6 +125,15 @@ const player = {
     this.velocityY = 0;
     this.facing = 1;
     this.moving = false;
+    this.animationMode = "idle";
+    this.animationWeights.idle = 1;
+    this.animationWeights.walk = 0;
+    this.animationWeights.swim = 0;
+    this.animationTarget.idle = 1;
+    this.animationTarget.walk = 0;
+    this.animationTarget.swim = 0;
+    this.animationDirectionX = 0;
+    this.animationDirectionY = 0;
     this.animationTime = 0;
   },
   draw(target) {
@@ -1676,7 +1726,12 @@ function drawPlanisphere() {
   context.fillText(scene.subtitle, centerX, centerY + 22);
 }
 
-function drawOxygenTank(target) {
+function drawOxygenTank(target, sway) {
+  target.save();
+  target.translate(-11.5, -30);
+  target.rotate(sway);
+  target.translate(11.5, 30);
+
   const tankGradient = target.createLinearGradient(-18, 0, -6, 0);
   tankGradient.addColorStop(0, "#443a2b");
   tankGradient.addColorStop(0.35, "#c29b59");
@@ -1713,32 +1768,68 @@ function drawOxygenTank(target) {
   target.moveTo(-11.5, -31);
   target.lineTo(-10.4, -32);
   target.stroke();
+  target.restore();
 }
 
-function drawExplorerSuit(target, breathing) {
+function drawExplorerLeg(target, side, swing) {
+  target.save();
+  target.translate(side * 4, -18);
+  target.rotate(swing);
+  target.fillStyle = "#182d30";
+  target.beginPath();
+  target.roundRect(-3.2, -2, 6.4, 13, 3);
+  target.fill();
+  target.fillStyle = "#30291f";
+  target.beginPath();
+  target.roundRect(-5, 9, 10, 7, 2);
+  target.fill();
+  target.strokeStyle = "#b68f58";
+  target.lineWidth = 1;
+  target.beginPath();
+  target.moveTo(-4, 12);
+  target.lineTo(4, 12);
+  target.stroke();
+  target.restore();
+}
+
+function drawExplorerArm(target, side, swing) {
+  target.save();
+  target.translate(side * 8, -33);
+  target.rotate(swing);
+  target.strokeStyle = "#14363a";
+  target.lineWidth = 5;
+  target.lineCap = "round";
+  target.beginPath();
+  target.moveTo(0, 0);
+  target.lineTo(side * 4, 10);
+  target.stroke();
+  target.strokeStyle = "#36786f";
+  target.lineWidth = 3;
+  target.beginPath();
+  target.moveTo(0, 0);
+  target.lineTo(side * 4, 10);
+  target.stroke();
+  target.fillStyle = "#c39a5b";
+  target.beginPath();
+  target.arc(side * 4, 11, 3.2, 0, Math.PI * 2);
+  target.fill();
+  target.strokeStyle = "#f0d18a";
+  target.lineWidth = 0.8;
+  target.stroke();
+  target.restore();
+}
+
+function drawExplorerSuit(target, breathing, motion) {
   const suitGradient = target.createLinearGradient(-10, -35, 10, -13);
   suitGradient.addColorStop(0, "#397e78");
   suitGradient.addColorStop(0.48, "#1c5555");
   suitGradient.addColorStop(1, "#103238");
 
-  target.fillStyle = "#182d30";
-  target.beginPath();
-  target.roundRect(-7, -19, 7, 14, 3);
-  target.roundRect(1, -19, 7, 14, 3);
-  target.fill();
-  target.fillStyle = "#30291f";
-  target.beginPath();
-  target.roundRect(-9, -7, 11, 6, 2);
-  target.roundRect(0, -7, 11, 6, 2);
-  target.fill();
-  target.strokeStyle = "#b68f58";
-  target.lineWidth = 1;
-  target.beginPath();
-  target.moveTo(-8, -4);
-  target.lineTo(1, -4);
-  target.moveTo(1, -4);
-  target.lineTo(9, -4);
-  target.stroke();
+  const idleSwing = Math.sin(motion.idlePhase) * 0.035 * motion.idle;
+  const walkingLegSwing = Math.sin(motion.walkPhase) * 0.4 * motion.walk;
+  const swimmingLegSwing = Math.sin(motion.swimPhase) * 0.24 * motion.swim;
+  drawExplorerLeg(target, -1, idleSwing + walkingLegSwing + swimmingLegSwing);
+  drawExplorerLeg(target, 1, -idleSwing - walkingLegSwing - swimmingLegSwing);
 
   target.fillStyle = suitGradient;
   target.beginPath();
@@ -1767,32 +1858,19 @@ function drawExplorerSuit(target, breathing) {
   target.lineWidth = 1;
   target.strokeRect(-4, -31, 8, 7);
 
-  target.strokeStyle = "#14363a";
-  target.lineWidth = 5;
-  target.lineCap = "round";
-  target.beginPath();
-  target.moveTo(-8, -33);
-  target.lineTo(-12, -23);
-  target.moveTo(8, -33);
-  target.lineTo(12, -23);
-  target.stroke();
-  target.strokeStyle = "#36786f";
-  target.lineWidth = 3;
-  target.beginPath();
-  target.moveTo(-8, -33);
-  target.lineTo(-12, -23);
-  target.moveTo(8, -33);
-  target.lineTo(12, -23);
-  target.stroke();
-
-  target.fillStyle = "#c39a5b";
-  target.beginPath();
-  target.arc(-12, -21, 3.2, 0, Math.PI * 2);
-  target.arc(12, -21, 3.2, 0, Math.PI * 2);
-  target.fill();
-  target.strokeStyle = "#f0d18a";
-  target.lineWidth = 0.8;
-  target.stroke();
+  const walkingArmSwing = Math.sin(motion.walkPhase) * 0.42 * motion.walk;
+  const swimmingArmStroke = Math.sin(motion.swimPhase + Math.PI / 2) * 0.58 * motion.swim;
+  const swimDirectionBias = -motion.directionY * 0.2 * motion.swim;
+  drawExplorerArm(
+    target,
+    -1,
+    idleSwing - walkingArmSwing - swimmingArmStroke + swimDirectionBias
+  );
+  drawExplorerArm(
+    target,
+    1,
+    -idleSwing + walkingArmSwing + swimmingArmStroke + swimDirectionBias
+  );
 }
 
 function drawDivingHelmet(target, breathing) {
@@ -1854,14 +1932,33 @@ function drawDivingHelmet(target, breathing) {
 
 function drawExplorerCharacter(target, explorer) {
   const breathing = (Math.sin(explorer.animationTime * 2.2 + explorer.animationPhase) + 1) / 2;
-  const bob = Math.sin(explorer.animationTime * 1.45 + explorer.animationPhase) * 1.4;
+  const weights = explorer.animationWeights;
+  const idlePhase = explorer.animationTime * 1.45 + explorer.animationPhase;
+  const walkPhase = explorer.animationTime * 8.5;
+  const swimPhase = explorer.animationTime * 5.2;
+  const bob =
+    Math.sin(idlePhase) * 1.4 * weights.idle +
+    Math.sin(walkPhase * 2) * 0.75 * weights.walk +
+    Math.sin(swimPhase) * 2.2 * weights.swim;
+  const motion = {
+    idle: weights.idle,
+    walk: weights.walk,
+    swim: weights.swim,
+    idlePhase: explorer.animationTime * 2 + explorer.animationPhase,
+    walkPhase,
+    swimPhase,
+    directionY: explorer.animationDirectionY,
+  };
+  const equipmentSway =
+    Math.sin(walkPhase) * 0.035 * weights.walk +
+    Math.sin(swimPhase) * 0.05 * weights.swim;
 
   drawSoftShadow(explorer.x, explorer.y + 1, 17, 4, 0.32);
   target.save();
   target.translate(explorer.x, explorer.y + bob);
   target.scale(explorer.facing, 1);
 
-  drawOxygenTank(target);
+  drawOxygenTank(target, equipmentSway);
   target.strokeStyle = "#c2a266";
   target.lineWidth = 2;
   target.beginPath();
@@ -1869,7 +1966,7 @@ function drawExplorerCharacter(target, explorer) {
   target.bezierCurveTo(-8, -43, -9, -34, -6, -32);
   target.stroke();
 
-  drawExplorerSuit(target, breathing);
+  drawExplorerSuit(target, breathing, motion);
   drawDivingHelmet(target, breathing);
 
   target.strokeStyle = "rgba(221, 193, 128, 0.82)";
@@ -1994,6 +2091,9 @@ function clearMovementInput() {
   player.velocityX = 0;
   player.velocityY = 0;
   player.moving = false;
+  player.animationTarget.idle = 1;
+  player.animationTarget.walk = 0;
+  player.animationTarget.swim = 0;
 }
 
 function handleMovementKeyDown(event) {
@@ -2203,6 +2303,16 @@ window.SunkenGalleonGame = Object.freeze({
   },
   get playerPosition() {
     return { x: player.x, y: player.y };
+  },
+  get playerAnimation() {
+    return {
+      mode: player.animationMode,
+      facing: player.facing,
+      directionX: player.animationDirectionX,
+      directionY: player.animationDirectionY,
+      time: player.animationTime,
+      weights: { ...player.animationWeights },
+    };
   },
   get environmentCounts() {
     return {
