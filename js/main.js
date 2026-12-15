@@ -23,6 +23,16 @@ const scene = {
   subtitle: "A new voyage begins",
 };
 const gameObjects = [];
+const pressedKeys = new Set();
+const movementKeys = new Set([
+  "w", "a", "s", "d",
+  "arrowup", "arrowleft", "arrowdown", "arrowright",
+]);
+const walkableDecks = [
+  [[187, 259], [780, 259], [764, 294], [205, 294]],
+  [[332, 307], [642, 307], [615, 400], [356, 400]],
+  [[566, 286], [636, 286], [620, 339], [555, 339]],
+];
 const player = {
   x: 614,
   y: 293,
@@ -35,10 +45,37 @@ const player = {
   velocityY: 0,
   speed: 120,
   facing: 1,
+  moving: false,
   animationTime: 0,
   animationPhase: 0.8,
   updateAmbient(deltaTime) {
     this.animationTime += deltaTime;
+  },
+  update(deltaTime) {
+    const horizontal = Number(pressedKeys.has("d") || pressedKeys.has("arrowright")) -
+      Number(pressedKeys.has("a") || pressedKeys.has("arrowleft"));
+    const vertical = Number(pressedKeys.has("s") || pressedKeys.has("arrowdown")) -
+      Number(pressedKeys.has("w") || pressedKeys.has("arrowup"));
+    const magnitude = Math.hypot(horizontal, vertical);
+    this.moving = magnitude > 0;
+    this.velocityX = magnitude ? (horizontal / magnitude) * this.speed : 0;
+    this.velocityY = magnitude ? (vertical / magnitude) * this.speed : 0;
+    if (!magnitude) {
+      return;
+    }
+
+    if (horizontal !== 0) {
+      this.facing = Math.sign(horizontal);
+    }
+
+    const stepX = this.velocityX * deltaTime;
+    const stepY = this.velocityY * deltaTime;
+    if (isPlayerPositionWalkable(this.x + stepX, this.y)) {
+      this.x += stepX;
+    }
+    if (isPlayerPositionWalkable(this.x, this.y + stepY)) {
+      this.y += stepY;
+    }
   },
   reset() {
     this.x = this.spawnX;
@@ -46,6 +83,7 @@ const player = {
     this.velocityX = 0;
     this.velocityY = 0;
     this.facing = 1;
+    this.moving = false;
     this.animationTime = 0;
   },
   draw(target) {
@@ -108,6 +146,32 @@ function randomBetween(minimum, maximum) {
 function wrapPosition(value, minimum, maximum) {
   const range = maximum - minimum;
   return ((value - minimum) % range + range) % range + minimum;
+}
+
+function pointInPolygon(x, y, polygon) {
+  let inside = false;
+  for (let current = 0, previous = polygon.length - 1; current < polygon.length; previous = current, current += 1) {
+    const [currentX, currentY] = polygon[current];
+    const [previousX, previousY] = polygon[previous];
+    const crosses = (currentY > y) !== (previousY > y) &&
+      x < ((previousX - currentX) * (y - currentY)) / (previousY - currentY) + currentX;
+    if (crosses) {
+      inside = !inside;
+    }
+  }
+  return inside;
+}
+
+function isPlayerPositionWalkable(x, y) {
+  if (x < player.width / 2 || x > GAME_WIDTH - player.width / 2 ||
+      y < player.height || y > GAME_HEIGHT) {
+    return false;
+  }
+
+  const footOffset = player.width * 0.28;
+  return [x - footOffset, x + footOffset].every(footX =>
+    walkableDecks.some(deck => pointInPolygon(footX, y, deck))
+  );
 }
 
 function createDustParticle() {
@@ -1925,11 +1989,43 @@ function synchronizeInterface() {
   }
 }
 
+function clearMovementInput() {
+  pressedKeys.clear();
+  player.velocityX = 0;
+  player.velocityY = 0;
+  player.moving = false;
+}
+
+function handleMovementKeyDown(event) {
+  const key = event.key.toLowerCase();
+  if (!movementKeys.has(key)) {
+    return;
+  }
+  if (key.startsWith("arrow")) {
+    event.preventDefault();
+  }
+  if (currentGameState === GAME_STATES.PLAYING) {
+    pressedKeys.add(key);
+  }
+}
+
+function handleMovementKeyUp(event) {
+  const key = event.key.toLowerCase();
+  if (!movementKeys.has(key)) {
+    return;
+  }
+  if (key.startsWith("arrow")) {
+    event.preventDefault();
+  }
+  pressedKeys.delete(key);
+}
+
 function setGameState(nextState) {
   if (!Object.values(GAME_STATES).includes(nextState)) {
     throw new Error(`Unknown game state: ${nextState}`);
   }
 
+  clearMovementInput();
   currentGameState = nextState;
   previousFrameTime = null;
   synchronizeInterface();
@@ -2036,6 +2132,7 @@ function startGameLoop() {
 
 function handleVisibilityChange() {
   previousFrameTime = null;
+  clearMovementInput();
   if (document.hidden && currentGameState === GAME_STATES.PLAYING) {
     resumeAfterVisibility = true;
     pauseGame();
@@ -2081,6 +2178,9 @@ function initializeGame() {
   });
   document.getElementById("restartButton").addEventListener("click", restartGame);
   document.getElementById("playAgainButton").addEventListener("click", restartGame);
+  window.addEventListener("keydown", handleMovementKeyDown);
+  window.addEventListener("keyup", handleMovementKeyUp);
+  window.addEventListener("blur", clearMovementInput);
   window.addEventListener("resize", resizeCanvas);
   document.addEventListener("visibilitychange", handleVisibilityChange);
 
@@ -2100,6 +2200,9 @@ window.SunkenGalleonGame = Object.freeze({
   },
   get ambientSeconds() {
     return ambientTime;
+  },
+  get playerPosition() {
+    return { x: player.x, y: player.y };
   },
   get environmentCounts() {
     return {
