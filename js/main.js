@@ -96,6 +96,7 @@ const interactiveObjects = [
   },
 ];
 const starWheel = {
+  type: "star-wheel",
   open: false,
   selectedRing: 0,
   draggingRing: null,
@@ -109,7 +110,29 @@ const starWheel = {
     { name: "Inner Ring", radius: 62, angle: 0, targetAngle: 0, markings: 8, symbolSize: 6 },
   ],
 };
-const STAR_WHEEL_CENTER = Object.freeze({ x: 455, y: 275 });
+const planispherePuzzle = {
+  type: "planisphere",
+  open: false,
+  selectedRing: 0,
+  draggingRing: null,
+  draggingPointerId: null,
+  lastPointerAngle: null,
+  rotationFlashTime: 0,
+  rotationFlashDirection: 1,
+  rings: [
+    {
+      name: "Zodiac Ring",
+      radius: 138,
+      angle: 0,
+      targetAngle: 0,
+      markings: 12,
+      glyphs: ["♈", "♉", "♊", "♋", "♌", "♍", "♎", "♏", "♐", "♑", "♒", "♓"],
+    },
+    { name: "Ecliptic Ring", radius: 100, angle: 0, targetAngle: 0, markings: 10, symbolSize: 7 },
+    { name: "Declination Ring", radius: 62, angle: 0, targetAngle: 0, markings: 8, symbolSize: 6 },
+  ],
+};
+const CELESTIAL_PUZZLE_CENTER = Object.freeze({ x: 455, y: 275 });
 const player = {
   x: 614,
   y: 293,
@@ -362,17 +385,33 @@ function findNearbyInteractiveObject() {
   return closestObject;
 }
 
+function getOpenCelestialPuzzle() {
+  if (starWheel.open) {
+    return starWheel;
+  }
+  return planispherePuzzle.open ? planispherePuzzle : null;
+}
+
+function isCelestialPuzzleOpen() {
+  return getOpenCelestialPuzzle() !== null;
+}
+
 function refreshInteractionStatus() {
   if (!status || currentGameState !== GAME_STATES.PLAYING) {
     return;
   }
-  if (starWheel.open) {
-    const rotationStatus = starWheel.rotationFlashTime > 0
-      ? ` Rotating ${starWheel.rotationFlashDirection > 0 ? "clockwise" : "counterclockwise"}.`
+  const puzzle = getOpenCelestialPuzzle();
+  if (puzzle) {
+    const rotationStatus = puzzle.rotationFlashTime > 0
+      ? ` Rotating ${puzzle.rotationFlashDirection > 0 ? "clockwise" : "counterclockwise"}.`
       : "";
+    const closeInstructions = puzzle === planispherePuzzle
+      ? "Escape closes."
+      : "E or Esc closes.";
     status.textContent =
-      `Star-Wheel: ${starWheel.rings[starWheel.selectedRing].name} selected. ` +
-      `Up/Down select; Left/Right rotate; E or Esc closes.${rotationStatus}`;
+      `${puzzle === planispherePuzzle ? "Planisphere" : "Star-Wheel"}: ` +
+      `${puzzle.rings[puzzle.selectedRing].name} selected. ` +
+      `Up/Down select; Left/Right rotate; ${closeInstructions}${rotationStatus}`;
   } else if (interactionFeedbackTime > 0) {
     status.textContent = interactionFeedbackText;
   } else if (nearbyInteractable) {
@@ -387,7 +426,7 @@ function updateInteractionSystem(deltaTime) {
     nearbyInteractable = null;
     return;
   }
-  if (starWheel.open) {
+  if (isCelestialPuzzleOpen()) {
     refreshInteractionStatus();
     return;
   }
@@ -408,7 +447,7 @@ function updateInteractionSystem(deltaTime) {
 }
 
 function interactWithNearbyObject() {
-  if (currentGameState !== GAME_STATES.PLAYING || starWheel.open) {
+  if (currentGameState !== GAME_STATES.PLAYING || isCelestialPuzzleOpen()) {
     return;
   }
 
@@ -421,6 +460,10 @@ function interactWithNearbyObject() {
     openStarWheel();
     return;
   }
+  if (nearbyInteractable.id === "planisphere") {
+    openPlanisphere();
+    return;
+  }
 
   interactionFeedbackText = nearbyInteractable.message;
   interactionFeedbackTime = 3;
@@ -428,14 +471,14 @@ function interactWithNearbyObject() {
   render();
 }
 
-function updateStarWheel(deltaTime) {
-  if (!starWheel.open) {
+function updateCelestialPuzzle(puzzle, deltaTime) {
+  if (!puzzle.open) {
     return;
   }
 
-  starWheel.rotationFlashTime = Math.max(0, starWheel.rotationFlashTime - deltaTime);
+  puzzle.rotationFlashTime = Math.max(0, puzzle.rotationFlashTime - deltaTime);
   const blend = 1 - Math.exp(-deltaTime * 12);
-  for (const ring of starWheel.rings) {
+  for (const ring of puzzle.rings) {
     ring.angle += (ring.targetAngle - ring.angle) * blend;
     if (Math.abs(ring.targetAngle - ring.angle) < 0.001) {
       ring.angle = ring.targetAngle;
@@ -443,12 +486,9 @@ function updateStarWheel(deltaTime) {
   }
 }
 
-function openStarWheel() {
-  starWheel.open = true;
-  starWheel.draggingRing = null;
-  starWheel.draggingPointerId = null;
-  starWheel.lastPointerAngle = null;
-  canvas.style.cursor = "default";
+function openCelestialPuzzle(puzzle) {
+  starWheel.open = puzzle === starWheel;
+  planispherePuzzle.open = puzzle === planispherePuzzle;
   const interactionKeyWasPressed = interactionKeyDown;
   clearMovementInput();
   interactionKeyDown = interactionKeyWasPressed;
@@ -460,42 +500,56 @@ function openStarWheel() {
   render();
 }
 
-function closeStarWheel() {
-  starWheel.open = false;
-  starWheel.draggingRing = null;
-  starWheel.draggingPointerId = null;
-  starWheel.lastPointerAngle = null;
-  starWheel.rotationFlashTime = 0;
+function openStarWheel() {
+  openCelestialPuzzle(starWheel);
+}
+
+function openPlanisphere() {
+  openCelestialPuzzle(planispherePuzzle);
+}
+
+function closeCelestialPuzzle(puzzle) {
+  puzzle.open = false;
+  puzzle.draggingRing = null;
+  puzzle.draggingPointerId = null;
+  puzzle.lastPointerAngle = null;
+  puzzle.rotationFlashTime = 0;
   canvas.style.cursor = "";
   canvas.style.touchAction = "";
-  interactionFeedbackText = "The star-wheel settles into place.";
+  interactionFeedbackText = puzzle === planispherePuzzle
+    ? "The planisphere's rings settle against the fixed pole-star marker."
+    : "The star-wheel settles into place.";
   interactionFeedbackTime = 1.5;
   nearbyInteractable = findNearbyInteractiveObject();
   refreshInteractionStatus();
   render();
 }
 
-function resetStarWheel() {
-  starWheel.open = false;
-  starWheel.selectedRing = 0;
-  starWheel.draggingRing = null;
-  starWheel.draggingPointerId = null;
-  starWheel.lastPointerAngle = null;
-  starWheel.rotationFlashTime = 0;
-  starWheel.rotationFlashDirection = 1;
-  for (const ring of starWheel.rings) {
+function resetCelestialPuzzle(puzzle) {
+  puzzle.open = false;
+  puzzle.selectedRing = 0;
+  puzzle.draggingRing = null;
+  puzzle.draggingPointerId = null;
+  puzzle.lastPointerAngle = null;
+  puzzle.rotationFlashTime = 0;
+  puzzle.rotationFlashDirection = 1;
+  for (const ring of puzzle.rings) {
     ring.angle = 0;
     ring.targetAngle = 0;
   }
 }
 
-function rotateStarWheelRing(ringIndex, angleDelta) {
-  if (!starWheel.rings[ringIndex] || angleDelta === 0) {
+function resetStarWheel() {
+  resetCelestialPuzzle(starWheel);
+}
+
+function rotateCelestialRing(puzzle, ringIndex, angleDelta) {
+  if (!puzzle.rings[ringIndex] || angleDelta === 0) {
     return;
   }
-  starWheel.rings[ringIndex].targetAngle += angleDelta;
-  starWheel.rotationFlashTime = 0.32;
-  starWheel.rotationFlashDirection = Math.sign(angleDelta);
+  puzzle.rings[ringIndex].targetAngle += angleDelta;
+  puzzle.rotationFlashTime = 0.32;
+  puzzle.rotationFlashDirection = Math.sign(angleDelta);
 }
 
 function getStarWheelPointerPosition(event) {
@@ -509,12 +563,15 @@ function getStarWheelPointerPosition(event) {
   };
 }
 
-function findStarWheelRingAtPoint(x, y) {
-  const distance = Math.hypot(x - STAR_WHEEL_CENTER.x, y - STAR_WHEEL_CENTER.y);
+function findPuzzleRingAtPoint(x, y, puzzle) {
+  const distance = Math.hypot(
+    x - CELESTIAL_PUZZLE_CENTER.x,
+    y - CELESTIAL_PUZZLE_CENTER.y
+  );
   let closestRing = null;
   let closestDifference = Infinity;
 
-  starWheel.rings.forEach((ring, index) => {
+  puzzle.rings.forEach((ring, index) => {
     const halfWidth = index === 0 ? 10 : 9;
     const difference = Math.abs(distance - ring.radius);
     if (difference <= halfWidth + 4 && difference < closestDifference) {
@@ -525,8 +582,9 @@ function findStarWheelRingAtPoint(x, y) {
   return closestRing;
 }
 
-function handleStarWheelPointerDown(event) {
-  if (!starWheel.open || event.button !== 0) {
+function handlePuzzlePointerDown(event) {
+  const puzzle = getOpenCelestialPuzzle();
+  if (!puzzle || event.button !== 0) {
     return;
   }
   const point = getStarWheelPointerPosition(event);
@@ -534,22 +592,22 @@ function handleStarWheelPointerDown(event) {
     return;
   }
 
-  const ringIndex = findStarWheelRingAtPoint(point.x, point.y);
+  const ringIndex = findPuzzleRingAtPoint(point.x, point.y, puzzle);
   if (ringIndex === null) {
-    starWheel.draggingRing = null;
-    starWheel.draggingPointerId = null;
-    starWheel.lastPointerAngle = null;
+    puzzle.draggingRing = null;
+    puzzle.draggingPointerId = null;
+    puzzle.lastPointerAngle = null;
     canvas.style.cursor = "default";
     return;
   }
 
   event.preventDefault();
-  starWheel.selectedRing = ringIndex;
-  starWheel.draggingRing = ringIndex;
-  starWheel.draggingPointerId = event.pointerId;
-  starWheel.lastPointerAngle = Math.atan2(
-    point.y - STAR_WHEEL_CENTER.y,
-    point.x - STAR_WHEEL_CENTER.x
+  puzzle.selectedRing = ringIndex;
+  puzzle.draggingRing = ringIndex;
+  puzzle.draggingPointerId = event.pointerId;
+  puzzle.lastPointerAngle = Math.atan2(
+    point.y - CELESTIAL_PUZZLE_CENTER.y,
+    point.x - CELESTIAL_PUZZLE_CENTER.x
   );
   canvas.style.cursor = "grabbing";
   if (canvas.setPointerCapture) {
@@ -559,8 +617,9 @@ function handleStarWheelPointerDown(event) {
   render();
 }
 
-function handleStarWheelPointerMove(event) {
-  if (!starWheel.open) {
+function handlePuzzlePointerMove(event) {
+  const puzzle = getOpenCelestialPuzzle();
+  if (!puzzle) {
     return;
   }
   const point = getStarWheelPointerPosition(event);
@@ -568,44 +627,49 @@ function handleStarWheelPointerMove(event) {
     return;
   }
 
-  if (starWheel.draggingRing !== null &&
-      starWheel.draggingPointerId === event.pointerId) {
+  if (puzzle.draggingRing !== null &&
+      puzzle.draggingPointerId === event.pointerId) {
     event.preventDefault();
     const angle = Math.atan2(
-      point.y - STAR_WHEEL_CENTER.y,
-      point.x - STAR_WHEEL_CENTER.x
+      point.y - CELESTIAL_PUZZLE_CENTER.y,
+      point.x - CELESTIAL_PUZZLE_CENTER.x
     );
-    let angleDelta = angle - starWheel.lastPointerAngle;
+    let angleDelta = angle - puzzle.lastPointerAngle;
     if (angleDelta > Math.PI) {
       angleDelta -= Math.PI * 2;
     } else if (angleDelta < -Math.PI) {
       angleDelta += Math.PI * 2;
     }
-    rotateStarWheelRing(starWheel.draggingRing, angleDelta);
-    starWheel.lastPointerAngle = angle;
+    rotateCelestialRing(puzzle, puzzle.draggingRing, angleDelta);
+    puzzle.lastPointerAngle = angle;
     refreshInteractionStatus();
     return;
   }
 
-  canvas.style.cursor = findStarWheelRingAtPoint(point.x, point.y) === null
+  canvas.style.cursor = findPuzzleRingAtPoint(point.x, point.y, puzzle) === null
     ? "default"
     : "pointer";
 }
 
-function handleStarWheelPointerUp(event) {
-  if (starWheel.draggingPointerId !== event.pointerId) {
+function handlePuzzlePointerUp(event) {
+  const puzzle = getOpenCelestialPuzzle();
+  if (!puzzle || puzzle.draggingPointerId !== event.pointerId) {
     return;
   }
-  starWheel.draggingRing = null;
-  starWheel.draggingPointerId = null;
-  starWheel.lastPointerAngle = null;
+  puzzle.draggingRing = null;
+  puzzle.draggingPointerId = null;
+  puzzle.lastPointerAngle = null;
   const point = getStarWheelPointerPosition(event);
-  canvas.style.cursor = point && findStarWheelRingAtPoint(point.x, point.y) !== null
+  canvas.style.cursor = point && findPuzzleRingAtPoint(point.x, point.y, puzzle) !== null
     ? "pointer"
     : "default";
 }
 
-function handleStarWheelKeyDown(event) {
+function handleCelestialPuzzleKeyDown(event) {
+  const puzzle = getOpenCelestialPuzzle();
+  if (!puzzle) {
+    return;
+  }
   const key = event.key.toLowerCase();
   if (key.startsWith("arrow") || key === " ") {
     event.preventDefault();
@@ -615,26 +679,26 @@ function handleStarWheelKeyDown(event) {
   }
 
   if (key === "escape") {
-    closeStarWheel();
+    closeCelestialPuzzle(puzzle);
     return;
   }
   if (key === "e") {
-    if (!interactionKeyDown) {
+    if (puzzle === starWheel && !interactionKeyDown) {
       interactionKeyDown = true;
-      closeStarWheel();
+      closeCelestialPuzzle(puzzle);
     }
     return;
   }
 
   if (key === "arrowup" || key === "w") {
-    starWheel.selectedRing =
-      (starWheel.selectedRing + starWheel.rings.length - 1) % starWheel.rings.length;
+    puzzle.selectedRing =
+      (puzzle.selectedRing + puzzle.rings.length - 1) % puzzle.rings.length;
   } else if (key === "arrowdown" || key === "s") {
-    starWheel.selectedRing = (starWheel.selectedRing + 1) % starWheel.rings.length;
+    puzzle.selectedRing = (puzzle.selectedRing + 1) % puzzle.rings.length;
   } else if (key === "arrowleft" || key === "a") {
-    rotateStarWheelRing(starWheel.selectedRing, -Math.PI / 4);
+    rotateCelestialRing(puzzle, puzzle.selectedRing, -Math.PI / 4);
   } else if (key === "arrowright" || key === "d") {
-    rotateStarWheelRing(starWheel.selectedRing, Math.PI / 4);
+    rotateCelestialRing(puzzle, puzzle.selectedRing, Math.PI / 4);
   } else {
     return;
   }
@@ -2111,38 +2175,133 @@ function drawShipLighting() {
 }
 
 function drawPlanisphere() {
-  const centerX = GAME_WIDTH / 2;
-  const centerY = GAME_HEIGHT / 2;
-  const radius = 118;
+  const centerX = 587;
+  const centerY = 359;
+  const gearTurn = ambientTime * 0.22;
 
-  context.strokeStyle = "rgba(211, 183, 125, 0.75)";
+  drawSoftShadow(centerX, centerY + 15, 41, 12, 0.42);
+  context.save();
+  context.lineCap = "round";
+  context.strokeStyle = "rgba(121, 106, 72, 0.92)";
   context.lineWidth = 2;
   context.beginPath();
-  context.arc(centerX, centerY, radius, 0, Math.PI * 2);
+  context.moveTo(581, 297);
+  context.quadraticCurveTo(591, 315, centerX, 337);
   context.stroke();
-  context.beginPath();
-  context.arc(centerX, centerY, radius * 0.72, 0, Math.PI * 2);
-  context.stroke();
-
-  for (let point = 0; point < 8; point += 1) {
-    const angle = (Math.PI * 2 * point) / 8 - Math.PI / 2;
-    const x = centerX + Math.cos(angle) * radius;
-    const y = centerY + Math.sin(angle) * radius;
-    context.fillStyle = "#e0c58e";
+  for (let link = 0; link < 6; link += 1) {
+    const progress = (link + 1) / 7;
+    const linkX = 581 + (centerX - 581) * progress + Math.sin(progress * Math.PI) * 4;
+    const linkY = 297 + (337 - 297) * progress;
+    context.strokeStyle = link % 2 ? "#b4935c" : "#554b38";
     context.beginPath();
-    context.arc(x, y, 3, 0, Math.PI * 2);
-    context.fill();
+    context.ellipse(linkX, linkY, 2, 3.5, 0.35, 0, Math.PI * 2);
+    context.stroke();
   }
 
-  context.textAlign = "center";
-  context.fillStyle = "#f0dfb8";
-  context.font = "600 12px system-ui, sans-serif";
-  context.letterSpacing = "3px";
-  context.fillText(scene.title, centerX, centerY - 5);
-  context.fillStyle = "#9bb6a8";
-  context.font = "14px Georgia, serif";
-  context.letterSpacing = "0px";
-  context.fillText(scene.subtitle, centerX, centerY + 22);
+  context.fillStyle = "#392e21";
+  context.beginPath();
+  context.roundRect(centerX - 36, centerY + 13, 72, 8, 3);
+  context.fill();
+  context.strokeStyle = "#a9854e";
+  context.lineWidth = 1.5;
+  context.stroke();
+
+  for (const side of [-1, 1]) {
+    const gearX = centerX + side * 31;
+    const ballastX = centerX + side * 43;
+    drawPlanisphereGear(gearX, centerY - 1, 8, side * gearTurn);
+    context.strokeStyle = "rgba(169, 141, 91, 0.86)";
+    context.lineWidth = 1.6;
+    context.beginPath();
+    context.moveTo(gearX, centerY + 8);
+    context.lineTo(ballastX, centerY + 24);
+    context.stroke();
+    context.fillStyle = "#4a4434";
+    context.beginPath();
+    context.moveTo(ballastX - 5, centerY + 23);
+    context.lineTo(ballastX + 5, centerY + 23);
+    context.lineTo(ballastX + 3, centerY + 33);
+    context.lineTo(ballastX - 3, centerY + 33);
+    context.closePath();
+    context.fill();
+    context.strokeStyle = "#b09560";
+    context.lineWidth = 1;
+    context.stroke();
+  }
+
+  context.fillStyle = "#4c3924";
+  context.beginPath();
+  context.ellipse(centerX, centerY + 5, 29, 12, 0, 0, Math.PI * 2);
+  context.fill();
+  context.strokeStyle = "#c29e5f";
+  context.lineWidth = 2;
+  context.stroke();
+  context.fillStyle = "#152e31";
+  context.beginPath();
+  context.arc(centerX, centerY - 1, 22, 0, Math.PI * 2);
+  context.fill();
+  context.strokeStyle = "rgba(107, 214, 196, 0.88)";
+  context.lineWidth = 1.5;
+  context.beginPath();
+  context.arc(centerX, centerY - 1, 19, 0, Math.PI * 2);
+  context.stroke();
+  context.save();
+  context.translate(centerX, centerY - 1);
+  context.rotate(gearTurn);
+  for (let ring = 0; ring < 3; ring += 1) {
+    context.strokeStyle = ring === 0
+      ? "rgba(230, 200, 132, 0.95)"
+      : "rgba(93, 196, 184, 0.8)";
+    context.lineWidth = ring === 0 ? 1.3 : 0.8;
+    context.beginPath();
+    context.ellipse(0, 0, 7 + ring * 5, 3 + ring * 4, ring * 0.5, 0, Math.PI * 2);
+    context.stroke();
+  }
+  context.fillStyle = "#e9d596";
+  context.beginPath();
+  context.arc(-4, -4, 1.6, 0, Math.PI * 2);
+  context.arc(5, 2, 1.4, 0, Math.PI * 2);
+  context.arc(1, 7, 1.2, 0, Math.PI * 2);
+  context.fill();
+  context.restore();
+
+  context.fillStyle = "#c7a86c";
+  context.beginPath();
+  context.arc(centerX, centerY - 1, 3, 0, Math.PI * 2);
+  context.fill();
+  context.restore();
+}
+
+function drawPlanisphereGear(x, y, radius, rotation) {
+  context.save();
+  context.translate(x, y);
+  context.rotate(rotation);
+  context.fillStyle = "#56452e";
+  context.strokeStyle = "#bc995c";
+  context.lineWidth = 1;
+  for (let tooth = 0; tooth < 8; tooth += 1) {
+    context.save();
+    context.rotate((tooth * Math.PI * 2) / 8);
+    context.fillRect(-1.5, -radius - 2, 3, 4);
+    context.restore();
+  }
+  context.beginPath();
+  context.arc(0, 0, radius, 0, Math.PI * 2);
+  context.fill();
+  context.stroke();
+  context.strokeStyle = "rgba(224, 194, 131, 0.85)";
+  for (let spoke = 0; spoke < 4; spoke += 1) {
+    const angle = spoke * Math.PI / 2;
+    context.beginPath();
+    context.moveTo(Math.cos(angle) * 2, Math.sin(angle) * 2);
+    context.lineTo(Math.cos(angle) * (radius - 2), Math.sin(angle) * (radius - 2));
+    context.stroke();
+  }
+  context.fillStyle = "#263033";
+  context.beginPath();
+  context.arc(0, 0, 2, 0, Math.PI * 2);
+  context.fill();
+  context.restore();
 }
 
 function drawInteractiveProps() {
@@ -2250,13 +2409,15 @@ function drawStarGlyph(target, x, y, radius, rotation = -Math.PI / 2) {
   target.fill();
 }
 
-function drawStarWheelRing(ring, index, centerX, centerY) {
-  const selected = starWheel.selectedRing === index;
-  const color = selected ? "#f3d991" : index === 1 ? "#83d4c4" : "#c2a16b";
+function drawCelestialRing(ring, index, centerX, centerY, puzzle, planisphereStyle = false) {
+  const selected = puzzle.selectedRing === index;
+  const color = planisphereStyle
+    ? selected ? "#f3d991" : index === 1 ? "#78d8c6" : "#b99b63"
+    : selected ? "#f3d991" : index === 1 ? "#83d4c4" : "#c2a16b";
   const opacity = selected ? 1 : 0.7;
   const halfWidth = index === 0 ? 10 : 9;
   const pulse = 0.75 + Math.sin(ambientTime * 3.2) * 0.12;
-  const rotationFlash = selected ? starWheel.rotationFlashTime / 0.32 : 0;
+  const rotationFlash = selected ? puzzle.rotationFlashTime / 0.32 : 0;
 
   if (selected) {
     drawGlow(
@@ -2302,13 +2463,24 @@ function drawStarWheelRing(ring, index, centerX, centerY) {
   for (let mark = 0; mark < ring.markings; mark += 1) {
     const angle = (mark * Math.PI * 2) / ring.markings;
     const markRadius = ring.radius;
-    drawStarGlyph(
-      context,
-      Math.cos(angle) * markRadius,
-      Math.sin(angle) * markRadius,
-      ring.symbolSize,
-      angle - Math.PI / 2
-    );
+    const markX = Math.cos(angle) * markRadius;
+    const markY = Math.sin(angle) * markRadius;
+    if (ring.glyphs) {
+      context.save();
+      context.font = "11px Georgia, serif";
+      context.textAlign = "center";
+      context.textBaseline = "middle";
+      context.fillText(ring.glyphs[mark % ring.glyphs.length], markX, markY);
+      context.restore();
+    } else {
+      drawStarGlyph(
+        context,
+        markX,
+        markY,
+        ring.symbolSize,
+        angle - Math.PI / 2
+      );
+    }
   }
 
   context.strokeStyle = selected
@@ -2329,7 +2501,7 @@ function drawStarWheelRing(ring, index, centerX, centerY) {
   context.closePath();
   context.stroke();
   if (selected && rotationFlash > 0) {
-    const direction = starWheel.rotationFlashDirection;
+    const direction = puzzle.rotationFlashDirection;
     const sweepStart = direction > 0 ? -0.75 : 0.75;
     context.globalAlpha = rotationFlash;
     context.strokeStyle = "#b5fff0";
@@ -2345,6 +2517,10 @@ function drawStarWheelRing(ring, index, centerX, centerY) {
     context.stroke();
   }
   context.restore();
+}
+
+function drawStarWheelRing(ring, index, centerX, centerY) {
+  drawCelestialRing(ring, index, centerX, centerY, starWheel);
 }
 
 function drawStarWheelInterface() {
@@ -2383,7 +2559,7 @@ function drawStarWheelInterface() {
   context.letterSpacing = "0.5px";
   context.fillText("Turn the rings to read the galleon's celestial chart", GAME_WIDTH / 2, 91);
 
-  const { x: centerX, y: centerY } = STAR_WHEEL_CENTER;
+  const { x: centerX, y: centerY } = CELESTIAL_PUZZLE_CENTER;
   const outerGlow = context.createRadialGradient(centerX, centerY, 20, centerX, centerY, 175);
   outerGlow.addColorStop(0, "rgba(71, 155, 151, 0.11)");
   outerGlow.addColorStop(0.68, "rgba(44, 121, 127, 0.08)");
@@ -2469,6 +2645,219 @@ function drawStarWheelInterface() {
   context.fillStyle = "#7fa89e";
   context.font = "10px system-ui, sans-serif";
   context.fillText("Each ring turns independently. The star map is waiting to be aligned.", GAME_WIDTH / 2, 482);
+  context.restore();
+}
+
+function drawPlanisphereSphere(centerX, centerY, rotation) {
+  const radius = 37;
+  context.save();
+  context.translate(centerX, centerY);
+  const sphereGradient = context.createRadialGradient(-12, -14, 2, 0, 0, radius);
+  sphereGradient.addColorStop(0, "rgba(36, 82, 82, 0.96)");
+  sphereGradient.addColorStop(0.7, "rgba(11, 42, 48, 0.98)");
+  sphereGradient.addColorStop(1, "rgba(5, 23, 31, 1)");
+  context.fillStyle = sphereGradient;
+  context.beginPath();
+  context.arc(0, 0, radius, 0, Math.PI * 2);
+  context.fill();
+  context.save();
+  context.beginPath();
+  context.arc(0, 0, radius - 1, 0, Math.PI * 2);
+  context.clip();
+  context.rotate(rotation);
+
+  context.strokeStyle = "rgba(110, 190, 177, 0.46)";
+  context.lineWidth = 0.8;
+  for (const width of [0.35, 0.68]) {
+    context.beginPath();
+    context.ellipse(0, 0, radius * width, radius - 2, 0, 0, Math.PI * 2);
+    context.stroke();
+  }
+  for (const height of [-17, 0, 17]) {
+    context.beginPath();
+    context.ellipse(0, height, radius - 2, 8, 0, 0, Math.PI * 2);
+    context.stroke();
+  }
+
+  const constellations = [
+    [[-26, -14], [-15, -24], [-3, -11], [10, -20], [24, -12]],
+    [[-21, 12], [-8, 3], [4, 14], [18, 8], [25, 22]],
+  ];
+  context.strokeStyle = "rgba(175, 229, 211, 0.8)";
+  context.lineWidth = 1;
+  for (const constellation of constellations) {
+    context.beginPath();
+    constellation.forEach(([x, y], index) => {
+      if (index === 0) {
+        context.moveTo(x, y);
+      } else {
+        context.lineTo(x, y);
+      }
+    });
+    context.stroke();
+    for (const [x, y] of constellation) {
+      drawGlow(x, y, 7, 7, "rgba(125, 235, 208, 0.32)", 0.8);
+      context.fillStyle = "#e9f2cf";
+      drawStarGlyph(context, x, y, 2.4);
+    }
+  }
+  context.restore();
+
+  context.strokeStyle = "#d7bd7d";
+  context.lineWidth = 1.5;
+  context.beginPath();
+  context.arc(0, 0, radius, 0, Math.PI * 2);
+  context.stroke();
+  context.restore();
+}
+
+function drawPlanisphereInterface() {
+  if (!planispherePuzzle.open || currentGameState !== GAME_STATES.PLAYING) {
+    return;
+  }
+
+  context.save();
+  context.fillStyle = "rgba(2, 13, 19, 0.88)";
+  context.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
+  const panelGradient = context.createLinearGradient(0, 30, 0, 510);
+  panelGradient.addColorStop(0, "rgba(24, 45, 45, 0.99)");
+  panelGradient.addColorStop(0.55, "rgba(8, 31, 38, 0.99)");
+  panelGradient.addColorStop(1, "rgba(5, 19, 28, 0.99)");
+  context.fillStyle = panelGradient;
+  context.beginPath();
+  context.roundRect(174, 30, 612, 480, 18);
+  context.fill();
+  context.strokeStyle = "rgba(219, 186, 121, 0.86)";
+  context.lineWidth = 2;
+  context.stroke();
+  context.strokeStyle = "rgba(108, 199, 183, 0.36)";
+  context.lineWidth = 1;
+  context.beginPath();
+  context.roundRect(182, 38, 596, 464, 13);
+  context.stroke();
+
+  context.textAlign = "center";
+  context.fillStyle = "#f1d99e";
+  context.font = "600 18px Georgia, serif";
+  context.letterSpacing = "1.5px";
+  context.fillText("RIGGING-BALLAST PLANISPHERE", GAME_WIDTH / 2, 70);
+  context.fillStyle = "#a9d8c8";
+  context.font = "12px system-ui, sans-serif";
+  context.letterSpacing = "0.4px";
+  context.fillText("Turn the brass sky rings against the fixed pole-star bearing", GAME_WIDTH / 2, 91);
+
+  const { x: centerX, y: centerY } = CELESTIAL_PUZZLE_CENTER;
+  drawGlow(centerX, centerY, 177, 177, "rgba(74, 178, 170, 0.12)", 0.82);
+  for (let point = 0; point < 24; point += 1) {
+    const angle = (point * Math.PI * 2) / 24;
+    const inner = 148;
+    const outer = point % 2 === 0 ? 164 : 157;
+    context.strokeStyle = point % 6 === 0
+      ? "rgba(229, 201, 140, 0.9)"
+      : "rgba(119, 191, 176, 0.48)";
+    context.lineWidth = point % 6 === 0 ? 1.7 : 0.8;
+    context.beginPath();
+    context.moveTo(centerX + Math.cos(angle) * inner, centerY + Math.sin(angle) * inner);
+    context.lineTo(centerX + Math.cos(angle) * outer, centerY + Math.sin(angle) * outer);
+    context.stroke();
+  }
+
+  for (let index = 0; index < planispherePuzzle.rings.length; index += 1) {
+    drawCelestialRing(
+      planispherePuzzle.rings[index],
+      index,
+      centerX,
+      centerY,
+      planispherePuzzle,
+      true
+    );
+  }
+  drawPlanisphereSphere(
+    centerX,
+    centerY,
+    planispherePuzzle.rings[2].angle
+  );
+
+  context.save();
+  context.setLineDash([4, 5]);
+  context.strokeStyle = "rgba(244, 222, 169, 0.72)";
+  context.lineWidth = 1;
+  context.beginPath();
+  context.moveTo(centerX, centerY - 157);
+  context.lineTo(centerX, centerY - 40);
+  context.stroke();
+  context.setLineDash([]);
+  context.fillStyle = "#f4dfa5";
+  context.beginPath();
+  context.moveTo(centerX, centerY - 168);
+  context.lineTo(centerX - 6, centerY - 157);
+  context.lineTo(centerX + 6, centerY - 157);
+  context.closePath();
+  context.fill();
+  context.font = "600 10px Georgia, serif";
+  context.textAlign = "center";
+  context.fillText("N", centerX, centerY - 174);
+  context.strokeStyle = "#f1d99e";
+  context.lineWidth = 1.5;
+  context.beginPath();
+  context.arc(centerX, centerY, 7, 0, Math.PI * 2);
+  context.stroke();
+  context.fillStyle = "#f3dfa8";
+  drawStarGlyph(context, centerX, centerY, 4);
+  context.restore();
+
+  context.textAlign = "left";
+  context.fillStyle = "#b5d8c8";
+  context.font = "600 10px system-ui, sans-serif";
+  context.letterSpacing = "0.8px";
+  context.fillText("CELESTIAL BEARING", 655, 168);
+  const selectedRing = planispherePuzzle.rings[planispherePuzzle.selectedRing];
+  const bearing = ((selectedRing.angle % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+  context.fillStyle = "#f1d99e";
+  context.font = "600 16px Georgia, serif";
+  context.letterSpacing = "0.4px";
+  context.fillText(`${selectedRing.name}`, 655, 192);
+  context.fillStyle = "#a9d8c8";
+  context.font = "12px system-ui, sans-serif";
+  context.letterSpacing = "0px";
+  context.fillText(`Bearing ${Math.round((bearing * 180) / Math.PI)}°`, 655, 214);
+
+  for (let index = 0; index < planispherePuzzle.rings.length; index += 1) {
+    const selected = planispherePuzzle.selectedRing === index;
+    const y = 247 + index * 34;
+    context.fillStyle = selected ? "#f1d99e" : "rgba(147, 190, 174, 0.68)";
+    context.beginPath();
+    context.arc(660, y - 4, selected ? 4 : 3, 0, Math.PI * 2);
+    context.fill();
+    context.fillStyle = selected ? "#f1d99e" : "#9cb9ad";
+    context.font = selected ? "600 11px system-ui, sans-serif" : "10px system-ui, sans-serif";
+    context.fillText(planispherePuzzle.rings[index].name, 672, y);
+  }
+
+  context.strokeStyle = "rgba(188, 155, 94, 0.72)";
+  context.lineWidth = 1;
+  context.beginPath();
+  context.moveTo(654, 354);
+  context.lineTo(766, 354);
+  context.stroke();
+  drawPlanisphereGear(690, 382, 12, ambientTime * 0.3);
+  drawPlanisphereGear(727, 390, 8, -ambientTime * 0.4);
+  context.strokeStyle = "rgba(188, 155, 94, 0.72)";
+  context.beginPath();
+  context.moveTo(702, 382);
+  context.lineTo(719, 390);
+  context.stroke();
+  context.fillStyle = "#a9d8c8";
+  context.font = "10px system-ui, sans-serif";
+  context.fillText("GEARED TO THE BALLAST", 655, 420);
+
+  context.textAlign = "center";
+  context.fillStyle = "#e0d1a5";
+  context.font = "12px system-ui, sans-serif";
+  context.fillText("↑ / ↓ Select ring     ← / → Rotate     Click / drag to turn", GAME_WIDTH / 2, 462);
+  context.fillStyle = "#86afa3";
+  context.font = "10px system-ui, sans-serif";
+  context.fillText("The pole-star stays fixed; the constellations travel with the inner sky.", GAME_WIDTH / 2, 482);
   context.restore();
 }
 
@@ -2752,8 +3141,9 @@ function update(deltaTime) {
   }
 
   simulationTime += deltaTime;
-  updateStarWheel(deltaTime);
-  if (!starWheel.open) {
+  updateCelestialPuzzle(starWheel, deltaTime);
+  updateCelestialPuzzle(planispherePuzzle, deltaTime);
+  if (!isCelestialPuzzleOpen()) {
     for (const object of gameObjects) {
       if (typeof object.update === "function") {
         object.update(deltaTime);
@@ -2811,6 +3201,7 @@ function render() {
   renderGameObjects();
   drawStateOverlay();
   drawStarWheelInterface();
+  drawPlanisphereInterface();
   context.restore();
 }
 
@@ -2841,9 +3232,11 @@ function synchronizeInterface() {
 function clearMovementInput() {
   pressedKeys.clear();
   interactionKeyDown = false;
-  starWheel.draggingRing = null;
-  starWheel.draggingPointerId = null;
-  starWheel.lastPointerAngle = null;
+  for (const puzzle of [starWheel, planispherePuzzle]) {
+    puzzle.draggingRing = null;
+    puzzle.draggingPointerId = null;
+    puzzle.lastPointerAngle = null;
+  }
   canvas.style.cursor = "";
   canvas.style.touchAction = "";
   player.velocityX = 0;
@@ -2856,8 +3249,8 @@ function clearMovementInput() {
 
 function handleMovementKeyDown(event) {
   const key = event.key.toLowerCase();
-  if (starWheel.open) {
-    handleStarWheelKeyDown(event);
+  if (isCelestialPuzzleOpen()) {
+    handleCelestialPuzzleKeyDown(event);
     return;
   }
   if (key === "e") {
@@ -2901,7 +3294,9 @@ function setGameState(nextState) {
   clearMovementInput();
   if (nextState !== GAME_STATES.PLAYING) {
     starWheel.open = false;
+    planispherePuzzle.open = false;
     starWheel.rotationFlashTime = 0;
+    planispherePuzzle.rotationFlashTime = 0;
   }
   nearbyInteractable = null;
   interactionFeedbackText = "";
@@ -2933,6 +3328,7 @@ function resumeGame() {
 function resetGame() {
   simulationTime = 0;
   resetStarWheel();
+  resetCelestialPuzzle(planispherePuzzle);
   nearbyInteractable = null;
   interactionFeedbackText = "";
   interactionFeedbackTime = 0;
@@ -3062,11 +3458,11 @@ function initializeGame() {
   });
   document.getElementById("restartButton").addEventListener("click", restartGame);
   document.getElementById("playAgainButton").addEventListener("click", restartGame);
-  canvas.addEventListener("pointerdown", handleStarWheelPointerDown);
-  canvas.addEventListener("pointermove", handleStarWheelPointerMove);
-  canvas.addEventListener("pointerup", handleStarWheelPointerUp);
-  canvas.addEventListener("pointercancel", handleStarWheelPointerUp);
-  canvas.addEventListener("lostpointercapture", handleStarWheelPointerUp);
+  canvas.addEventListener("pointerdown", handlePuzzlePointerDown);
+  canvas.addEventListener("pointermove", handlePuzzlePointerMove);
+  canvas.addEventListener("pointerup", handlePuzzlePointerUp);
+  canvas.addEventListener("pointercancel", handlePuzzlePointerUp);
+  canvas.addEventListener("lostpointercapture", handlePuzzlePointerUp);
   window.addEventListener("keydown", handleMovementKeyDown);
   window.addEventListener("keyup", handleMovementKeyUp);
   window.addEventListener("blur", clearMovementInput);
@@ -3108,6 +3504,17 @@ window.SunkenGalleonGame = Object.freeze({
       open: starWheel.open,
       selectedRing: starWheel.selectedRing,
       rings: starWheel.rings.map(ring => ({
+        name: ring.name,
+        angle: ring.angle,
+        targetAngle: ring.targetAngle,
+      })),
+    };
+  },
+  get planisphereState() {
+    return {
+      open: planispherePuzzle.open,
+      selectedRing: planispherePuzzle.selectedRing,
+      rings: planispherePuzzle.rings.map(ring => ({
         name: ring.name,
         angle: ring.angle,
         targetAngle: ring.targetAngle,
