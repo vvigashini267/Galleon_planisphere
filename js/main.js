@@ -23,6 +23,36 @@ const scene = {
   subtitle: "A new voyage begins",
 };
 const gameObjects = [];
+const player = {
+  x: 614,
+  y: 293,
+  spawnX: 614,
+  spawnY: 293,
+  width: 36,
+  height: 58,
+  collisionRadius: 12,
+  velocityX: 0,
+  velocityY: 0,
+  speed: 120,
+  facing: 1,
+  animationTime: 0,
+  animationPhase: 0.8,
+  updateAmbient(deltaTime) {
+    this.animationTime += deltaTime;
+  },
+  reset() {
+    this.x = this.spawnX;
+    this.y = this.spawnY;
+    this.velocityX = 0;
+    this.velocityY = 0;
+    this.facing = 1;
+    this.animationTime = 0;
+  },
+  draw(target) {
+    drawExplorerCharacter(target, this);
+  },
+};
+gameObjects.push(player);
 const lightRays = [
   { x: 54, drift: 92, topWidth: 12, bottomWidth: 132, depth: 0.76, phase: 0.4, opacity: 0.8 },
   { x: 208, drift: -66, topWidth: 18, bottomWidth: 118, depth: 0.68, phase: 1.8, opacity: 0.55 },
@@ -1582,6 +1612,218 @@ function drawPlanisphere() {
   context.fillText(scene.subtitle, centerX, centerY + 22);
 }
 
+function drawOxygenTank(target) {
+  const tankGradient = target.createLinearGradient(-18, 0, -6, 0);
+  tankGradient.addColorStop(0, "#443a2b");
+  tankGradient.addColorStop(0.35, "#c29b59");
+  tankGradient.addColorStop(0.62, "#80643c");
+  tankGradient.addColorStop(1, "#382d24");
+  target.fillStyle = tankGradient;
+  target.beginPath();
+  target.roundRect(-17, -43, 11, 27, 4);
+  target.fill();
+  target.strokeStyle = "#302a23";
+  target.lineWidth = 1.5;
+  target.stroke();
+
+  target.fillStyle = "#d1b16e";
+  target.fillRect(-14, -46, 5, 4);
+  target.fillRect(-13, -48, 3, 2);
+  target.strokeStyle = "rgba(35, 38, 34, 0.9)";
+  target.lineWidth = 1.5;
+  target.beginPath();
+  target.moveTo(-17, -37);
+  target.lineTo(-6, -37);
+  target.moveTo(-17, -23);
+  target.lineTo(-6, -23);
+  target.stroke();
+
+  target.fillStyle = "#172b2d";
+  target.beginPath();
+  target.arc(-11.5, -31, 2.3, 0, Math.PI * 2);
+  target.fill();
+  target.strokeStyle = "#d2b778";
+  target.lineWidth = 0.8;
+  target.stroke();
+  target.beginPath();
+  target.moveTo(-11.5, -31);
+  target.lineTo(-10.4, -32);
+  target.stroke();
+}
+
+function drawExplorerSuit(target, breathing) {
+  const suitGradient = target.createLinearGradient(-10, -35, 10, -13);
+  suitGradient.addColorStop(0, "#397e78");
+  suitGradient.addColorStop(0.48, "#1c5555");
+  suitGradient.addColorStop(1, "#103238");
+
+  target.fillStyle = "#182d30";
+  target.beginPath();
+  target.roundRect(-7, -19, 7, 14, 3);
+  target.roundRect(1, -19, 7, 14, 3);
+  target.fill();
+  target.fillStyle = "#30291f";
+  target.beginPath();
+  target.roundRect(-9, -7, 11, 6, 2);
+  target.roundRect(0, -7, 11, 6, 2);
+  target.fill();
+  target.strokeStyle = "#b68f58";
+  target.lineWidth = 1;
+  target.beginPath();
+  target.moveTo(-8, -4);
+  target.lineTo(1, -4);
+  target.moveTo(1, -4);
+  target.lineTo(9, -4);
+  target.stroke();
+
+  target.fillStyle = suitGradient;
+  target.beginPath();
+  target.roundRect(-10, -36, 20, 23, 6);
+  target.fill();
+  target.strokeStyle = "#172c2e";
+  target.lineWidth = 1.6;
+  target.stroke();
+
+  target.strokeStyle = "rgba(219, 180, 103, 0.9)";
+  target.lineWidth = 1.4;
+  target.beginPath();
+  target.moveTo(-8, -19);
+  target.lineTo(8, -19);
+  target.stroke();
+  target.fillStyle = "#c5a15e";
+  target.fillRect(-2, -21, 4, 3);
+
+  target.fillStyle = "rgba(132, 218, 198, 0.65)";
+  target.fillRect(-4, -31, 8, 7);
+  target.fillStyle = `rgba(150, 237, 215, ${0.18 + breathing * 0.2})`;
+  target.beginPath();
+  target.arc(0, -27.5, 5.2, 0, Math.PI * 2);
+  target.fill();
+  target.strokeStyle = "rgba(224, 192, 119, 0.88)";
+  target.lineWidth = 1;
+  target.strokeRect(-4, -31, 8, 7);
+
+  target.strokeStyle = "#14363a";
+  target.lineWidth = 5;
+  target.lineCap = "round";
+  target.beginPath();
+  target.moveTo(-8, -33);
+  target.lineTo(-12, -23);
+  target.moveTo(8, -33);
+  target.lineTo(12, -23);
+  target.stroke();
+  target.strokeStyle = "#36786f";
+  target.lineWidth = 3;
+  target.beginPath();
+  target.moveTo(-8, -33);
+  target.lineTo(-12, -23);
+  target.moveTo(8, -33);
+  target.lineTo(12, -23);
+  target.stroke();
+
+  target.fillStyle = "#c39a5b";
+  target.beginPath();
+  target.arc(-12, -21, 3.2, 0, Math.PI * 2);
+  target.arc(12, -21, 3.2, 0, Math.PI * 2);
+  target.fill();
+  target.strokeStyle = "#f0d18a";
+  target.lineWidth = 0.8;
+  target.stroke();
+}
+
+function drawDivingHelmet(target, breathing) {
+  target.fillStyle = "#392e22";
+  target.beginPath();
+  target.arc(1, -45, 13.4, 0, Math.PI * 2);
+  target.fill();
+
+  const faceGradient = target.createRadialGradient(-1, -48, 1, 2, -44, 10);
+  faceGradient.addColorStop(0, "#e1b58a");
+  faceGradient.addColorStop(1, "#986e58");
+  target.fillStyle = faceGradient;
+  target.beginPath();
+  target.ellipse(2, -45, 8.5, 9.2, 0, 0, Math.PI * 2);
+  target.fill();
+
+  target.fillStyle = "#26383a";
+  target.beginPath();
+  target.arc(5, -47, 1, 0, Math.PI * 2);
+  target.fill();
+  target.strokeStyle = "rgba(89, 57, 43, 0.8)";
+  target.lineWidth = 1;
+  target.beginPath();
+  target.moveTo(8, -43);
+  target.quadraticCurveTo(10, -41, 7, -40);
+  target.stroke();
+
+  const glassGradient = target.createRadialGradient(-4, -52, 1, 1, -45, 13);
+  glassGradient.addColorStop(0, `rgba(191, 245, 232, ${0.25 + breathing * 0.08})`);
+  glassGradient.addColorStop(0.5, "rgba(104, 190, 196, 0.14)");
+  glassGradient.addColorStop(1, "rgba(30, 78, 91, 0.34)");
+  target.fillStyle = glassGradient;
+  target.beginPath();
+  target.arc(1, -45, 10.8, 0, Math.PI * 2);
+  target.fill();
+
+  target.strokeStyle = "#d3b16d";
+  target.lineWidth = 2.8;
+  target.beginPath();
+  target.arc(1, -45, 12.1, 0, Math.PI * 2);
+  target.stroke();
+  target.strokeStyle = "rgba(255, 232, 174, 0.84)";
+  target.lineWidth = 0.9;
+  target.beginPath();
+  target.arc(1, -45, 10.5, -2.35, -1.1);
+  target.stroke();
+
+  target.fillStyle = "#b99056";
+  target.beginPath();
+  target.arc(-11.6, -45, 2.1, 0, Math.PI * 2);
+  target.arc(13.6, -45, 2.1, 0, Math.PI * 2);
+  target.fill();
+  target.fillStyle = "#f2d896";
+  target.beginPath();
+  target.arc(-11.6, -45, 0.7, 0, Math.PI * 2);
+  target.arc(13.6, -45, 0.7, 0, Math.PI * 2);
+  target.fill();
+}
+
+function drawExplorerCharacter(target, explorer) {
+  const breathing = (Math.sin(explorer.animationTime * 2.2 + explorer.animationPhase) + 1) / 2;
+  const bob = Math.sin(explorer.animationTime * 1.45 + explorer.animationPhase) * 1.4;
+
+  drawSoftShadow(explorer.x, explorer.y + 1, 17, 4, 0.32);
+  target.save();
+  target.translate(explorer.x, explorer.y + bob);
+  target.scale(explorer.facing, 1);
+
+  drawOxygenTank(target);
+  target.strokeStyle = "#c2a266";
+  target.lineWidth = 2;
+  target.beginPath();
+  target.moveTo(-13, -40);
+  target.bezierCurveTo(-8, -43, -9, -34, -6, -32);
+  target.stroke();
+
+  drawExplorerSuit(target, breathing);
+  drawDivingHelmet(target, breathing);
+
+  target.strokeStyle = "rgba(221, 193, 128, 0.82)";
+  target.lineWidth = 1.2;
+  target.beginPath();
+  target.moveTo(-7, -34);
+  target.lineTo(-3, -18);
+  target.moveTo(7, -34);
+  target.lineTo(3, -18);
+  target.stroke();
+  target.fillStyle = "#d3ad68";
+  target.beginPath();
+  target.arc(0, -16, 1.5, 0, Math.PI * 2);
+  target.fill();
+
+  target.restore();
+}
+
 function renderGameObjects() {
   for (const object of gameObjects) {
     if (typeof object.draw === "function") {
@@ -1592,6 +1834,12 @@ function renderGameObjects() {
 
 function update(deltaTime) {
   updateEnvironment(deltaTime);
+  for (const object of gameObjects) {
+    if (typeof object.updateAmbient === "function") {
+      object.updateAmbient(deltaTime);
+    }
+  }
+
   if (currentGameState !== GAME_STATES.PLAYING) {
     return;
   }
