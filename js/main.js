@@ -53,6 +53,48 @@ const solidObstacles = [
   { left: 590, top: 381, right: 602, bottom: 390 },
   { left: 384, top: 364, right: 407, bottom: 387 },
 ];
+const interactiveObjects = [
+  {
+    id: "ancient-control-panel",
+    label: "Ancient Control Panel",
+    x: 432,
+    y: 281,
+    range: 42,
+    message: "The ancient control panel hums softly. Its symbols are waiting to be aligned.",
+  },
+  {
+    id: "star-wheel",
+    label: "Star-Wheel Mechanism",
+    x: 330,
+    y: 275,
+    range: 42,
+    message: "The star-wheel turns a fraction, but its celestial lock still holds.",
+  },
+  {
+    id: "planisphere",
+    label: "Planisphere Device",
+    x: 587,
+    y: 359,
+    range: 44,
+    message: "The planisphere glows with unfinished constellations.",
+  },
+  {
+    id: "treasure-chest",
+    label: "Locked Treasure Chest",
+    x: 396,
+    y: 375,
+    range: 40,
+    message: "The treasure chest is locked tight. It may need a key or a clever solution.",
+  },
+  {
+    id: "ship-control-lever",
+    label: "Ship Control Lever",
+    x: 580,
+    y: 284,
+    range: 40,
+    message: "The ship's control lever is jammed by the shifting ballast.",
+  },
+];
 const player = {
   x: 614,
   y: 293,
@@ -199,6 +241,10 @@ let previousFrameTime = null;
 let animationFrameId = null;
 let engineInitialized = false;
 let resumeAfterVisibility = false;
+let nearbyInteractable = null;
+let interactionFeedbackText = "";
+let interactionFeedbackTime = 0;
+let interactionKeyDown = false;
 
 const stateMessages = {
   [GAME_STATES.MENU]: "The galleon awaits, navigator.",
@@ -286,6 +332,69 @@ function movePlayerAxis(actor, axis, distance) {
     actor.x = nextX;
     actor.y = nextY;
   }
+}
+
+function findNearbyInteractiveObject() {
+  let closestObject = null;
+  let closestDistance = Infinity;
+  for (const object of interactiveObjects) {
+    const distance = Math.hypot(player.x - object.x, player.y - object.y);
+    if (distance <= object.range && distance < closestDistance) {
+      closestObject = object;
+      closestDistance = distance;
+    }
+  }
+  return closestObject;
+}
+
+function refreshInteractionStatus() {
+  if (!status || currentGameState !== GAME_STATES.PLAYING) {
+    return;
+  }
+  if (interactionFeedbackTime > 0) {
+    status.textContent = interactionFeedbackText;
+  } else if (nearbyInteractable) {
+    status.textContent = `Press E to Interact: ${nearbyInteractable.label}`;
+  } else {
+    status.textContent = stateMessages[GAME_STATES.PLAYING];
+  }
+}
+
+function updateInteractionSystem(deltaTime) {
+  if (currentGameState !== GAME_STATES.PLAYING) {
+    nearbyInteractable = null;
+    return;
+  }
+
+  const previousObjectId = nearbyInteractable ? nearbyInteractable.id : null;
+  const nextInteractable = findNearbyInteractiveObject();
+  const nextObjectId = nextInteractable ? nextInteractable.id : null;
+  if (nextObjectId !== previousObjectId) {
+    interactionFeedbackText = "";
+    interactionFeedbackTime = 0;
+  }
+  nearbyInteractable = nextInteractable;
+  interactionFeedbackTime = Math.max(0, interactionFeedbackTime - deltaTime);
+  if (interactionFeedbackTime === 0) {
+    interactionFeedbackText = "";
+  }
+  refreshInteractionStatus();
+}
+
+function interactWithNearbyObject() {
+  if (currentGameState !== GAME_STATES.PLAYING) {
+    return;
+  }
+
+  nearbyInteractable = findNearbyInteractiveObject();
+  if (!nearbyInteractable) {
+    return;
+  }
+
+  interactionFeedbackText = nearbyInteractable.message;
+  interactionFeedbackTime = 3;
+  refreshInteractionStatus();
+  render();
 }
 
 function createDustParticle() {
@@ -1790,6 +1899,93 @@ function drawPlanisphere() {
   context.fillText(scene.subtitle, centerX, centerY + 22);
 }
 
+function drawInteractiveProps() {
+  drawSoftShadow(432, 287, 15, 4, 0.4);
+  const panelGradient = context.createLinearGradient(0, 270, 0, 286);
+  panelGradient.addColorStop(0, "#806543");
+  panelGradient.addColorStop(1, "#352c24");
+  context.fillStyle = panelGradient;
+  context.beginPath();
+  context.roundRect(421, 270, 22, 15, 3);
+  context.fill();
+  context.strokeStyle = "#c5a261";
+  context.lineWidth = 1.4;
+  context.stroke();
+  context.fillStyle = "rgba(91, 220, 199, 0.82)";
+  context.fillRect(425, 273, 14, 6);
+  context.fillStyle = "#f0d08a";
+  for (const x of [426, 432, 438]) {
+    context.beginPath();
+    context.arc(x, 282, 1, 0, Math.PI * 2);
+    context.fill();
+  }
+
+  drawSoftShadow(580, 292, 12, 4, 0.4);
+  context.strokeStyle = "#795c38";
+  context.lineWidth = 4;
+  context.beginPath();
+  context.moveTo(580, 291);
+  context.lineTo(580, 281);
+  context.stroke();
+  context.strokeStyle = "#d1b16e";
+  context.lineWidth = 2;
+  context.beginPath();
+  context.moveTo(580, 289);
+  context.lineTo(584, 283);
+  context.stroke();
+  context.fillStyle = "#e0c17a";
+  context.beginPath();
+  context.arc(584, 282, 2.7, 0, Math.PI * 2);
+  context.fill();
+
+  context.save();
+  context.strokeStyle = "rgba(210, 174, 103, 0.92)";
+  context.lineWidth = 1.5;
+  context.beginPath();
+  context.moveTo(387, 370);
+  context.lineTo(405, 370);
+  context.moveTo(396, 366);
+  context.lineTo(396, 384);
+  context.stroke();
+  context.fillStyle = "#d9b866";
+  context.beginPath();
+  context.roundRect(393, 373, 6, 8, 2);
+  context.fill();
+  context.fillStyle = "#47351f";
+  context.beginPath();
+  context.arc(396, 376, 1, 0, Math.PI * 2);
+  context.fill();
+  context.restore();
+
+  if (!nearbyInteractable || currentGameState !== GAME_STATES.PLAYING) {
+    return;
+  }
+
+  const pulse = 0.8 + Math.sin(ambientTime * 4) * 0.16;
+  drawGlow(
+    nearbyInteractable.x,
+    nearbyInteractable.y,
+    28,
+    22,
+    "rgba(100, 235, 205, 0.34)",
+    pulse
+  );
+  context.save();
+  context.strokeStyle = `rgba(169, 244, 215, ${pulse})`;
+  context.lineWidth = 1.7;
+  context.setLineDash([4, 3]);
+  context.beginPath();
+  context.arc(
+    nearbyInteractable.x,
+    nearbyInteractable.y,
+    21 + Math.sin(ambientTime * 3) * 1.5,
+    0,
+    Math.PI * 2
+  );
+  context.stroke();
+  context.restore();
+}
+
 function drawOxygenTank(target, sway) {
   target.save();
   target.translate(-11.5, -30);
@@ -2075,6 +2271,7 @@ function update(deltaTime) {
       object.update(deltaTime);
     }
   }
+  updateInteractionSystem(deltaTime);
 }
 
 function drawStateOverlay() {
@@ -2121,6 +2318,7 @@ function render() {
   drawCoral();
   drawForegroundEnvironment();
   drawPlanisphere();
+  drawInteractiveProps();
   renderGameObjects();
   drawStateOverlay();
   context.restore();
@@ -2152,6 +2350,7 @@ function synchronizeInterface() {
 
 function clearMovementInput() {
   pressedKeys.clear();
+  interactionKeyDown = false;
   player.velocityX = 0;
   player.velocityY = 0;
   player.moving = false;
@@ -2162,6 +2361,13 @@ function clearMovementInput() {
 
 function handleMovementKeyDown(event) {
   const key = event.key.toLowerCase();
+  if (key === "e") {
+    if (!interactionKeyDown) {
+      interactionKeyDown = true;
+      interactWithNearbyObject();
+    }
+    return;
+  }
   if (!movementKeys.has(key)) {
     return;
   }
@@ -2175,6 +2381,10 @@ function handleMovementKeyDown(event) {
 
 function handleMovementKeyUp(event) {
   const key = event.key.toLowerCase();
+  if (key === "e") {
+    interactionKeyDown = false;
+    return;
+  }
   if (!movementKeys.has(key)) {
     return;
   }
@@ -2190,6 +2400,9 @@ function setGameState(nextState) {
   }
 
   clearMovementInput();
+  nearbyInteractable = null;
+  interactionFeedbackText = "";
+  interactionFeedbackTime = 0;
   currentGameState = nextState;
   previousFrameTime = null;
   synchronizeInterface();
