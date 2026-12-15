@@ -95,6 +95,15 @@ const interactiveObjects = [
     message: "The ship's control lever is jammed by the shifting ballast.",
   },
 ];
+const starWheel = {
+  open: false,
+  selectedRing: 0,
+  rings: [
+    { name: "Outer Ring", radius: 138, angle: 0, targetAngle: 0, markings: 12, symbolSize: 8 },
+    { name: "Middle Ring", radius: 100, angle: 0, targetAngle: 0, markings: 10, symbolSize: 7 },
+    { name: "Inner Ring", radius: 62, angle: 0, targetAngle: 0, markings: 8, symbolSize: 6 },
+  ],
+};
 const player = {
   x: 614,
   y: 293,
@@ -351,7 +360,11 @@ function refreshInteractionStatus() {
   if (!status || currentGameState !== GAME_STATES.PLAYING) {
     return;
   }
-  if (interactionFeedbackTime > 0) {
+  if (starWheel.open) {
+    status.textContent =
+      `Star-Wheel: ${starWheel.rings[starWheel.selectedRing].name} selected. ` +
+      "Up/Down select; Left/Right rotate; E or Esc closes.";
+  } else if (interactionFeedbackTime > 0) {
     status.textContent = interactionFeedbackText;
   } else if (nearbyInteractable) {
     status.textContent = `Press E to Interact: ${nearbyInteractable.label}`;
@@ -363,6 +376,10 @@ function refreshInteractionStatus() {
 function updateInteractionSystem(deltaTime) {
   if (currentGameState !== GAME_STATES.PLAYING) {
     nearbyInteractable = null;
+    return;
+  }
+  if (starWheel.open) {
+    refreshInteractionStatus();
     return;
   }
 
@@ -382,7 +399,7 @@ function updateInteractionSystem(deltaTime) {
 }
 
 function interactWithNearbyObject() {
-  if (currentGameState !== GAME_STATES.PLAYING) {
+  if (currentGameState !== GAME_STATES.PLAYING || starWheel.open) {
     return;
   }
 
@@ -391,8 +408,91 @@ function interactWithNearbyObject() {
     return;
   }
 
+  if (nearbyInteractable.id === "star-wheel") {
+    openStarWheel();
+    return;
+  }
+
   interactionFeedbackText = nearbyInteractable.message;
   interactionFeedbackTime = 3;
+  refreshInteractionStatus();
+  render();
+}
+
+function updateStarWheel(deltaTime) {
+  if (!starWheel.open) {
+    return;
+  }
+
+  const blend = 1 - Math.exp(-deltaTime * 12);
+  for (const ring of starWheel.rings) {
+    ring.angle += (ring.targetAngle - ring.angle) * blend;
+    if (Math.abs(ring.targetAngle - ring.angle) < 0.001) {
+      ring.angle = ring.targetAngle;
+    }
+  }
+}
+
+function openStarWheel() {
+  starWheel.open = true;
+  const interactionKeyWasPressed = interactionKeyDown;
+  clearMovementInput();
+  interactionKeyDown = interactionKeyWasPressed;
+  interactionFeedbackText = "";
+  interactionFeedbackTime = 0;
+  refreshInteractionStatus();
+  render();
+}
+
+function closeStarWheel() {
+  starWheel.open = false;
+  interactionFeedbackText = "The star-wheel settles into place.";
+  interactionFeedbackTime = 1.5;
+  nearbyInteractable = findNearbyInteractiveObject();
+  refreshInteractionStatus();
+  render();
+}
+
+function resetStarWheel() {
+  starWheel.open = false;
+  starWheel.selectedRing = 0;
+  for (const ring of starWheel.rings) {
+    ring.angle = 0;
+    ring.targetAngle = 0;
+  }
+}
+
+function handleStarWheelKeyDown(event) {
+  const key = event.key.toLowerCase();
+  if (key.startsWith("arrow") || key === " ") {
+    event.preventDefault();
+  }
+
+  if (key === "escape") {
+    closeStarWheel();
+    return;
+  }
+  if (key === "e") {
+    if (!interactionKeyDown) {
+      interactionKeyDown = true;
+      closeStarWheel();
+    }
+    return;
+  }
+
+  if (key === "arrowup" || key === "w") {
+    starWheel.selectedRing =
+      (starWheel.selectedRing + starWheel.rings.length - 1) % starWheel.rings.length;
+  } else if (key === "arrowdown" || key === "s") {
+    starWheel.selectedRing = (starWheel.selectedRing + 1) % starWheel.rings.length;
+  } else if (key === "arrowleft" || key === "a") {
+    starWheel.rings[starWheel.selectedRing].targetAngle -= Math.PI / 4;
+  } else if (key === "arrowright" || key === "d") {
+    starWheel.rings[starWheel.selectedRing].targetAngle += Math.PI / 4;
+  } else {
+    return;
+  }
+
   refreshInteractionStatus();
   render();
 }
@@ -1986,6 +2086,230 @@ function drawInteractiveProps() {
   context.restore();
 }
 
+function drawStarGlyph(target, x, y, radius, rotation = -Math.PI / 2) {
+  const innerRadius = radius * 0.43;
+  target.beginPath();
+  for (let point = 0; point < 10; point += 1) {
+    const pointRadius = point % 2 === 0 ? radius : innerRadius;
+    const angle = rotation + (point * Math.PI) / 5;
+    const pointX = x + Math.cos(angle) * pointRadius;
+    const pointY = y + Math.sin(angle) * pointRadius;
+    if (point === 0) {
+      target.moveTo(pointX, pointY);
+    } else {
+      target.lineTo(pointX, pointY);
+    }
+  }
+  target.closePath();
+  target.fill();
+}
+
+function drawStarWheelRing(ring, index, centerX, centerY) {
+  const selected = starWheel.selectedRing === index;
+  const color = selected ? "#f3d991" : index === 1 ? "#83d4c4" : "#c2a16b";
+  const opacity = selected ? 1 : 0.7;
+  const halfWidth = index === 0 ? 10 : 9;
+  const pulse = 0.75 + Math.sin(ambientTime * 3.2) * 0.12;
+
+  if (selected) {
+    drawGlow(
+      centerX,
+      centerY,
+      ring.radius + 22,
+      ring.radius + 22,
+      "rgba(107, 226, 202, 0.2)",
+      pulse
+    );
+  }
+
+  context.save();
+  context.translate(centerX, centerY);
+  context.rotate(ring.angle);
+  context.globalAlpha = opacity;
+  context.strokeStyle = color;
+  context.lineWidth = selected ? 3.2 : 2;
+  context.beginPath();
+  context.arc(0, 0, ring.radius - halfWidth, 0, Math.PI * 2);
+  context.arc(0, 0, ring.radius + halfWidth, 0, Math.PI * 2);
+  context.stroke();
+
+  context.lineWidth = selected ? 1.7 : 1;
+  context.beginPath();
+  context.arc(0, 0, ring.radius, 0, Math.PI * 2);
+  context.stroke();
+
+  const tickCount = ring.markings * 2;
+  for (let tick = 0; tick < tickCount; tick += 1) {
+    const angle = (tick * Math.PI * 2) / tickCount;
+    const major = tick % 2 === 0;
+    const inner = ring.radius + (major ? halfWidth - 3 : halfWidth);
+    const outer = ring.radius + halfWidth + (major ? 5 : 2);
+    context.lineWidth = major ? 1.5 : 0.8;
+    context.beginPath();
+    context.moveTo(Math.cos(angle) * inner, Math.sin(angle) * inner);
+    context.lineTo(Math.cos(angle) * outer, Math.sin(angle) * outer);
+    context.stroke();
+  }
+
+  context.fillStyle = selected ? "#f4dfa5" : "#d4bd8e";
+  for (let mark = 0; mark < ring.markings; mark += 1) {
+    const angle = (mark * Math.PI * 2) / ring.markings;
+    const markRadius = ring.radius;
+    drawStarGlyph(
+      context,
+      Math.cos(angle) * markRadius,
+      Math.sin(angle) * markRadius,
+      ring.symbolSize,
+      angle - Math.PI / 2
+    );
+  }
+
+  context.strokeStyle = selected
+    ? "rgba(244, 221, 160, 0.78)"
+    : "rgba(126, 202, 188, 0.48)";
+  context.lineWidth = 1.2;
+  context.beginPath();
+  for (const mark of [0, Math.floor(ring.markings * 0.34), Math.floor(ring.markings * 0.68)]) {
+    const angle = (mark * Math.PI * 2) / ring.markings;
+    const markX = Math.cos(angle) * ring.radius;
+    const markY = Math.sin(angle) * ring.radius;
+    if (mark === 0) {
+      context.moveTo(markX, markY);
+    } else {
+      context.lineTo(markX, markY);
+    }
+  }
+  context.closePath();
+  context.stroke();
+  context.restore();
+}
+
+function drawStarWheelInterface() {
+  if (!starWheel.open || currentGameState !== GAME_STATES.PLAYING) {
+    return;
+  }
+
+  context.save();
+  context.fillStyle = "rgba(2, 13, 19, 0.86)";
+  context.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
+
+  const panelGradient = context.createLinearGradient(0, 35, 0, 505);
+  panelGradient.addColorStop(0, "rgba(12, 42, 48, 0.98)");
+  panelGradient.addColorStop(0.52, "rgba(7, 29, 37, 0.99)");
+  panelGradient.addColorStop(1, "rgba(5, 20, 28, 0.98)");
+  context.fillStyle = panelGradient;
+  context.beginPath();
+  context.roundRect(174, 30, 612, 480, 18);
+  context.fill();
+  context.strokeStyle = "rgba(211, 183, 125, 0.78)";
+  context.lineWidth = 2;
+  context.stroke();
+  context.strokeStyle = "rgba(103, 185, 173, 0.34)";
+  context.lineWidth = 1;
+  context.beginPath();
+  context.roundRect(182, 38, 596, 464, 13);
+  context.stroke();
+
+  context.textAlign = "center";
+  context.fillStyle = "#f1d99e";
+  context.font = "600 21px Georgia, serif";
+  context.letterSpacing = "2px";
+  context.fillText("ANCIENT STAR-WHEEL", GAME_WIDTH / 2, 70);
+  context.fillStyle = "#9ecfc0";
+  context.font = "12px system-ui, sans-serif";
+  context.letterSpacing = "0.5px";
+  context.fillText("Turn the rings to read the galleon's celestial chart", GAME_WIDTH / 2, 91);
+
+  const centerX = 455;
+  const centerY = 275;
+  const outerGlow = context.createRadialGradient(centerX, centerY, 20, centerX, centerY, 175);
+  outerGlow.addColorStop(0, "rgba(71, 155, 151, 0.11)");
+  outerGlow.addColorStop(0.68, "rgba(44, 121, 127, 0.08)");
+  outerGlow.addColorStop(1, "rgba(44, 121, 127, 0)");
+  context.fillStyle = outerGlow;
+  context.beginPath();
+  context.arc(centerX, centerY, 175, 0, Math.PI * 2);
+  context.fill();
+
+  for (let point = 0; point < 16; point += 1) {
+    const angle = (point * Math.PI * 2) / 16;
+    const inner = 148;
+    const outer = point % 2 === 0 ? 164 : 155;
+    context.strokeStyle = point % 4 === 0
+      ? "rgba(226, 199, 139, 0.75)"
+      : "rgba(105, 181, 170, 0.4)";
+    context.lineWidth = point % 4 === 0 ? 1.5 : 1;
+    context.beginPath();
+    context.moveTo(centerX + Math.cos(angle) * inner, centerY + Math.sin(angle) * inner);
+    context.lineTo(centerX + Math.cos(angle) * outer, centerY + Math.sin(angle) * outer);
+    context.stroke();
+  }
+
+  for (let ring = 0; ring < starWheel.rings.length; ring += 1) {
+    drawStarWheelRing(starWheel.rings[ring], ring, centerX, centerY);
+  }
+
+  const hubGradient = context.createRadialGradient(centerX - 7, centerY - 8, 2, centerX, centerY, 34);
+  hubGradient.addColorStop(0, "#d5bb78");
+  hubGradient.addColorStop(0.36, "#806842");
+  hubGradient.addColorStop(0.72, "#273d3a");
+  hubGradient.addColorStop(1, "#142629");
+  context.fillStyle = hubGradient;
+  context.beginPath();
+  context.arc(centerX, centerY, 31, 0, Math.PI * 2);
+  context.fill();
+  context.strokeStyle = "#ead18c";
+  context.lineWidth = 2;
+  context.stroke();
+  context.strokeStyle = "rgba(243, 224, 171, 0.8)";
+  context.lineWidth = 1;
+  context.beginPath();
+  context.moveTo(centerX - 21, centerY);
+  context.lineTo(centerX + 21, centerY);
+  context.moveTo(centerX, centerY - 21);
+  context.lineTo(centerX, centerY + 21);
+  context.moveTo(centerX - 15, centerY - 15);
+  context.lineTo(centerX + 15, centerY + 15);
+  context.moveTo(centerX + 15, centerY - 15);
+  context.lineTo(centerX - 15, centerY + 15);
+  context.stroke();
+  context.fillStyle = "#f2dfaa";
+  drawStarGlyph(context, centerX, centerY, 12);
+
+  context.textAlign = "left";
+  context.fillStyle = "#b5d8c8";
+  context.font = "600 11px system-ui, sans-serif";
+  context.letterSpacing = "1px";
+  context.fillText("SELECTED RING", 655, 177);
+  context.fillStyle = "#f1d99e";
+  context.font = "600 15px Georgia, serif";
+  context.letterSpacing = "0.5px";
+  context.fillText(starWheel.rings[starWheel.selectedRing].name, 655, 200);
+
+  for (let ring = 0; ring < starWheel.rings.length; ring += 1) {
+    const selected = starWheel.selectedRing === ring;
+    const y = 238 + ring * 38;
+    context.fillStyle = selected ? "#f1d99e" : "rgba(147, 190, 174, 0.68)";
+    context.beginPath();
+    context.arc(661, y - 4, selected ? 4 : 3, 0, Math.PI * 2);
+    context.fill();
+    context.fillStyle = selected ? "#f1d99e" : "#9cb9ad";
+    context.font = selected ? "600 12px system-ui, sans-serif" : "11px system-ui, sans-serif";
+    context.letterSpacing = "0px";
+    context.fillText(starWheel.rings[ring].name, 673, y);
+  }
+
+  context.textAlign = "center";
+  context.fillStyle = "#d6c99f";
+  context.font = "12px system-ui, sans-serif";
+  context.letterSpacing = "0px";
+  context.fillText("↑ / ↓  Select ring     ← / →  Rotate     E / Esc  Close", GAME_WIDTH / 2, 462);
+  context.fillStyle = "#7fa89e";
+  context.font = "10px system-ui, sans-serif";
+  context.fillText("Each ring turns independently. The star map is waiting to be aligned.", GAME_WIDTH / 2, 482);
+  context.restore();
+}
+
 function drawOxygenTank(target, sway) {
   target.save();
   target.translate(-11.5, -30);
@@ -2266,9 +2590,12 @@ function update(deltaTime) {
   }
 
   simulationTime += deltaTime;
-  for (const object of gameObjects) {
-    if (typeof object.update === "function") {
-      object.update(deltaTime);
+  updateStarWheel(deltaTime);
+  if (!starWheel.open) {
+    for (const object of gameObjects) {
+      if (typeof object.update === "function") {
+        object.update(deltaTime);
+      }
     }
   }
   updateInteractionSystem(deltaTime);
@@ -2321,6 +2648,7 @@ function render() {
   drawInteractiveProps();
   renderGameObjects();
   drawStateOverlay();
+  drawStarWheelInterface();
   context.restore();
 }
 
@@ -2361,6 +2689,10 @@ function clearMovementInput() {
 
 function handleMovementKeyDown(event) {
   const key = event.key.toLowerCase();
+  if (starWheel.open) {
+    handleStarWheelKeyDown(event);
+    return;
+  }
   if (key === "e") {
     if (!interactionKeyDown) {
       interactionKeyDown = true;
@@ -2400,6 +2732,9 @@ function setGameState(nextState) {
   }
 
   clearMovementInput();
+  if (nextState !== GAME_STATES.PLAYING) {
+    starWheel.open = false;
+  }
   nearbyInteractable = null;
   interactionFeedbackText = "";
   interactionFeedbackTime = 0;
@@ -2429,6 +2764,10 @@ function resumeGame() {
 
 function resetGame() {
   simulationTime = 0;
+  resetStarWheel();
+  nearbyInteractable = null;
+  interactionFeedbackText = "";
+  interactionFeedbackTime = 0;
   for (const object of gameObjects) {
     if (typeof object.reset === "function") {
       object.reset();
@@ -2589,6 +2928,17 @@ window.SunkenGalleonGame = Object.freeze({
       directionY: player.animationDirectionY,
       time: player.animationTime,
       weights: { ...player.animationWeights },
+    };
+  },
+  get starWheelState() {
+    return {
+      open: starWheel.open,
+      selectedRing: starWheel.selectedRing,
+      rings: starWheel.rings.map(ring => ({
+        name: ring.name,
+        angle: ring.angle,
+        targetAngle: ring.targetAngle,
+      })),
     };
   },
   get environmentCounts() {
