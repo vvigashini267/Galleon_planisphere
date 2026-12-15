@@ -98,12 +98,18 @@ const interactiveObjects = [
 const starWheel = {
   open: false,
   selectedRing: 0,
+  draggingRing: null,
+  draggingPointerId: null,
+  lastPointerAngle: null,
+  rotationFlashTime: 0,
+  rotationFlashDirection: 1,
   rings: [
     { name: "Outer Ring", radius: 138, angle: 0, targetAngle: 0, markings: 12, symbolSize: 8 },
     { name: "Middle Ring", radius: 100, angle: 0, targetAngle: 0, markings: 10, symbolSize: 7 },
     { name: "Inner Ring", radius: 62, angle: 0, targetAngle: 0, markings: 8, symbolSize: 6 },
   ],
 };
+const STAR_WHEEL_CENTER = Object.freeze({ x: 455, y: 275 });
 const player = {
   x: 614,
   y: 293,
@@ -361,9 +367,12 @@ function refreshInteractionStatus() {
     return;
   }
   if (starWheel.open) {
+    const rotationStatus = starWheel.rotationFlashTime > 0
+      ? ` Rotating ${starWheel.rotationFlashDirection > 0 ? "clockwise" : "counterclockwise"}.`
+      : "";
     status.textContent =
       `Star-Wheel: ${starWheel.rings[starWheel.selectedRing].name} selected. ` +
-      "Up/Down select; Left/Right rotate; E or Esc closes.";
+      `Up/Down select; Left/Right rotate; E or Esc closes.${rotationStatus}`;
   } else if (interactionFeedbackTime > 0) {
     status.textContent = interactionFeedbackText;
   } else if (nearbyInteractable) {
@@ -424,6 +433,7 @@ function updateStarWheel(deltaTime) {
     return;
   }
 
+  starWheel.rotationFlashTime = Math.max(0, starWheel.rotationFlashTime - deltaTime);
   const blend = 1 - Math.exp(-deltaTime * 12);
   for (const ring of starWheel.rings) {
     ring.angle += (ring.targetAngle - ring.angle) * blend;
@@ -435,9 +445,15 @@ function updateStarWheel(deltaTime) {
 
 function openStarWheel() {
   starWheel.open = true;
+  starWheel.draggingRing = null;
+  starWheel.draggingPointerId = null;
+  starWheel.lastPointerAngle = null;
+  canvas.style.cursor = "default";
   const interactionKeyWasPressed = interactionKeyDown;
   clearMovementInput();
   interactionKeyDown = interactionKeyWasPressed;
+  canvas.style.touchAction = "none";
+  canvas.style.cursor = "default";
   interactionFeedbackText = "";
   interactionFeedbackTime = 0;
   refreshInteractionStatus();
@@ -446,6 +462,12 @@ function openStarWheel() {
 
 function closeStarWheel() {
   starWheel.open = false;
+  starWheel.draggingRing = null;
+  starWheel.draggingPointerId = null;
+  starWheel.lastPointerAngle = null;
+  starWheel.rotationFlashTime = 0;
+  canvas.style.cursor = "";
+  canvas.style.touchAction = "";
   interactionFeedbackText = "The star-wheel settles into place.";
   interactionFeedbackTime = 1.5;
   nearbyInteractable = findNearbyInteractiveObject();
@@ -456,16 +478,140 @@ function closeStarWheel() {
 function resetStarWheel() {
   starWheel.open = false;
   starWheel.selectedRing = 0;
+  starWheel.draggingRing = null;
+  starWheel.draggingPointerId = null;
+  starWheel.lastPointerAngle = null;
+  starWheel.rotationFlashTime = 0;
+  starWheel.rotationFlashDirection = 1;
   for (const ring of starWheel.rings) {
     ring.angle = 0;
     ring.targetAngle = 0;
   }
 }
 
+function rotateStarWheelRing(ringIndex, angleDelta) {
+  if (!starWheel.rings[ringIndex] || angleDelta === 0) {
+    return;
+  }
+  starWheel.rings[ringIndex].targetAngle += angleDelta;
+  starWheel.rotationFlashTime = 0.32;
+  starWheel.rotationFlashDirection = Math.sign(angleDelta);
+}
+
+function getStarWheelPointerPosition(event) {
+  const bounds = canvas.getBoundingClientRect();
+  if (bounds.width <= 0 || bounds.height <= 0) {
+    return null;
+  }
+  return {
+    x: ((event.clientX - bounds.left) / bounds.width) * GAME_WIDTH,
+    y: ((event.clientY - bounds.top) / bounds.height) * GAME_HEIGHT,
+  };
+}
+
+function findStarWheelRingAtPoint(x, y) {
+  const distance = Math.hypot(x - STAR_WHEEL_CENTER.x, y - STAR_WHEEL_CENTER.y);
+  let closestRing = null;
+  let closestDifference = Infinity;
+
+  starWheel.rings.forEach((ring, index) => {
+    const halfWidth = index === 0 ? 10 : 9;
+    const difference = Math.abs(distance - ring.radius);
+    if (difference <= halfWidth + 4 && difference < closestDifference) {
+      closestRing = index;
+      closestDifference = difference;
+    }
+  });
+  return closestRing;
+}
+
+function handleStarWheelPointerDown(event) {
+  if (!starWheel.open || event.button !== 0) {
+    return;
+  }
+  const point = getStarWheelPointerPosition(event);
+  if (!point) {
+    return;
+  }
+
+  const ringIndex = findStarWheelRingAtPoint(point.x, point.y);
+  if (ringIndex === null) {
+    starWheel.draggingRing = null;
+    starWheel.draggingPointerId = null;
+    starWheel.lastPointerAngle = null;
+    canvas.style.cursor = "default";
+    return;
+  }
+
+  event.preventDefault();
+  starWheel.selectedRing = ringIndex;
+  starWheel.draggingRing = ringIndex;
+  starWheel.draggingPointerId = event.pointerId;
+  starWheel.lastPointerAngle = Math.atan2(
+    point.y - STAR_WHEEL_CENTER.y,
+    point.x - STAR_WHEEL_CENTER.x
+  );
+  canvas.style.cursor = "grabbing";
+  if (canvas.setPointerCapture) {
+    canvas.setPointerCapture(event.pointerId);
+  }
+  refreshInteractionStatus();
+  render();
+}
+
+function handleStarWheelPointerMove(event) {
+  if (!starWheel.open) {
+    return;
+  }
+  const point = getStarWheelPointerPosition(event);
+  if (!point) {
+    return;
+  }
+
+  if (starWheel.draggingRing !== null &&
+      starWheel.draggingPointerId === event.pointerId) {
+    event.preventDefault();
+    const angle = Math.atan2(
+      point.y - STAR_WHEEL_CENTER.y,
+      point.x - STAR_WHEEL_CENTER.x
+    );
+    let angleDelta = angle - starWheel.lastPointerAngle;
+    if (angleDelta > Math.PI) {
+      angleDelta -= Math.PI * 2;
+    } else if (angleDelta < -Math.PI) {
+      angleDelta += Math.PI * 2;
+    }
+    rotateStarWheelRing(starWheel.draggingRing, angleDelta);
+    starWheel.lastPointerAngle = angle;
+    refreshInteractionStatus();
+    return;
+  }
+
+  canvas.style.cursor = findStarWheelRingAtPoint(point.x, point.y) === null
+    ? "default"
+    : "pointer";
+}
+
+function handleStarWheelPointerUp(event) {
+  if (starWheel.draggingPointerId !== event.pointerId) {
+    return;
+  }
+  starWheel.draggingRing = null;
+  starWheel.draggingPointerId = null;
+  starWheel.lastPointerAngle = null;
+  const point = getStarWheelPointerPosition(event);
+  canvas.style.cursor = point && findStarWheelRingAtPoint(point.x, point.y) !== null
+    ? "pointer"
+    : "default";
+}
+
 function handleStarWheelKeyDown(event) {
   const key = event.key.toLowerCase();
   if (key.startsWith("arrow") || key === " ") {
     event.preventDefault();
+  }
+  if (event.repeat && key !== "escape") {
+    return;
   }
 
   if (key === "escape") {
@@ -486,9 +632,9 @@ function handleStarWheelKeyDown(event) {
   } else if (key === "arrowdown" || key === "s") {
     starWheel.selectedRing = (starWheel.selectedRing + 1) % starWheel.rings.length;
   } else if (key === "arrowleft" || key === "a") {
-    starWheel.rings[starWheel.selectedRing].targetAngle -= Math.PI / 4;
+    rotateStarWheelRing(starWheel.selectedRing, -Math.PI / 4);
   } else if (key === "arrowright" || key === "d") {
-    starWheel.rings[starWheel.selectedRing].targetAngle += Math.PI / 4;
+    rotateStarWheelRing(starWheel.selectedRing, Math.PI / 4);
   } else {
     return;
   }
@@ -2110,6 +2256,7 @@ function drawStarWheelRing(ring, index, centerX, centerY) {
   const opacity = selected ? 1 : 0.7;
   const halfWidth = index === 0 ? 10 : 9;
   const pulse = 0.75 + Math.sin(ambientTime * 3.2) * 0.12;
+  const rotationFlash = selected ? starWheel.rotationFlashTime / 0.32 : 0;
 
   if (selected) {
     drawGlow(
@@ -2117,8 +2264,8 @@ function drawStarWheelRing(ring, index, centerX, centerY) {
       centerY,
       ring.radius + 22,
       ring.radius + 22,
-      "rgba(107, 226, 202, 0.2)",
-      pulse
+      `rgba(107, 226, 202, ${0.2 + rotationFlash * 0.18})`,
+      pulse + rotationFlash * 0.25
     );
   }
 
@@ -2181,6 +2328,22 @@ function drawStarWheelRing(ring, index, centerX, centerY) {
   }
   context.closePath();
   context.stroke();
+  if (selected && rotationFlash > 0) {
+    const direction = starWheel.rotationFlashDirection;
+    const sweepStart = direction > 0 ? -0.75 : 0.75;
+    context.globalAlpha = rotationFlash;
+    context.strokeStyle = "#b5fff0";
+    context.lineWidth = 3;
+    context.beginPath();
+    context.arc(
+      0,
+      0,
+      ring.radius + halfWidth + 7,
+      sweepStart,
+      sweepStart + direction * Math.PI * 0.9
+    );
+    context.stroke();
+  }
   context.restore();
 }
 
@@ -2220,8 +2383,7 @@ function drawStarWheelInterface() {
   context.letterSpacing = "0.5px";
   context.fillText("Turn the rings to read the galleon's celestial chart", GAME_WIDTH / 2, 91);
 
-  const centerX = 455;
-  const centerY = 275;
+  const { x: centerX, y: centerY } = STAR_WHEEL_CENTER;
   const outerGlow = context.createRadialGradient(centerX, centerY, 20, centerX, centerY, 175);
   outerGlow.addColorStop(0, "rgba(71, 155, 151, 0.11)");
   outerGlow.addColorStop(0.68, "rgba(44, 121, 127, 0.08)");
@@ -2679,6 +2841,11 @@ function synchronizeInterface() {
 function clearMovementInput() {
   pressedKeys.clear();
   interactionKeyDown = false;
+  starWheel.draggingRing = null;
+  starWheel.draggingPointerId = null;
+  starWheel.lastPointerAngle = null;
+  canvas.style.cursor = "";
+  canvas.style.touchAction = "";
   player.velocityX = 0;
   player.velocityY = 0;
   player.moving = false;
@@ -2734,6 +2901,7 @@ function setGameState(nextState) {
   clearMovementInput();
   if (nextState !== GAME_STATES.PLAYING) {
     starWheel.open = false;
+    starWheel.rotationFlashTime = 0;
   }
   nearbyInteractable = null;
   interactionFeedbackText = "";
@@ -2894,6 +3062,11 @@ function initializeGame() {
   });
   document.getElementById("restartButton").addEventListener("click", restartGame);
   document.getElementById("playAgainButton").addEventListener("click", restartGame);
+  canvas.addEventListener("pointerdown", handleStarWheelPointerDown);
+  canvas.addEventListener("pointermove", handleStarWheelPointerMove);
+  canvas.addEventListener("pointerup", handleStarWheelPointerUp);
+  canvas.addEventListener("pointercancel", handleStarWheelPointerUp);
+  canvas.addEventListener("lostpointercapture", handleStarWheelPointerUp);
   window.addEventListener("keydown", handleMovementKeyDown);
   window.addEventListener("keyup", handleMovementKeyUp);
   window.addEventListener("blur", clearMovementInput);
