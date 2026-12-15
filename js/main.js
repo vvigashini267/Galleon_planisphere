@@ -31,7 +31,27 @@ const movementKeys = new Set([
 const walkableDecks = [
   [[187, 259], [780, 259], [764, 294], [205, 294]],
   [[332, 307], [642, 307], [615, 400], [356, 400]],
-  [[566, 286], [636, 286], [620, 339], [555, 339]],
+  [[566, 286], [646, 286], [636, 339], [555, 339]],
+];
+const solidObstacles = [
+  // Upper-deck barrels and crate
+  { left: 223, top: 263, right: 253, bottom: 286 },
+  { left: 271, top: 269, right: 293, bottom: 290 },
+  { left: 543, top: 269, right: 565, bottom: 286 },
+  // Mast bases and cabin walls/door
+  { left: 322, top: 260, right: 342, bottom: 276 },
+  { left: 468, top: 260, right: 492, bottom: 276 },
+  { left: 625, top: 201, right: 775, bottom: 266 },
+  { left: 645, top: 266, right: 775, bottom: 271 },
+  { left: 748, top: 271, right: 775, bottom: 276 },
+  { left: 636, top: 246, right: 659, bottom: 283 },
+  // The upper-deck beam leaves a clear opening where the stairs descend.
+  { left: 333, top: 304, right: 608, bottom: 314 },
+  { left: 638, top: 304, right: 641, bottom: 314 },
+  // Lower-hold support posts and crate
+  { left: 367, top: 381, right: 379, bottom: 390 },
+  { left: 590, top: 381, right: 602, bottom: 390 },
+  { left: 384, top: 364, right: 407, bottom: 387 },
 ];
 const player = {
   x: 614,
@@ -41,6 +61,8 @@ const player = {
   width: 36,
   height: 58,
   collisionRadius: 12,
+  // The foot-level box avoids treating background rigging as a deck obstacle.
+  collisionBox: { width: 20, height: 16 },
   velocityX: 0,
   velocityY: 0,
   speed: 120,
@@ -88,12 +110,8 @@ const player = {
     const previousY = this.y;
     const stepX = this.velocityX * deltaTime;
     const stepY = this.velocityY * deltaTime;
-    if (isPlayerPositionWalkable(this.x + stepX, this.y)) {
-      this.x += stepX;
-    }
-    if (isPlayerPositionWalkable(this.x, this.y + stepY)) {
-      this.y += stepY;
-    }
+    movePlayerAxis(this, "x", stepX);
+    movePlayerAxis(this, "y", stepY);
 
     const movedX = this.x - previousX;
     const movedY = this.y - previousY;
@@ -113,9 +131,10 @@ const player = {
     if (movedX !== 0) {
       this.facing = Math.sign(movedX);
     }
+    const axisDistance = Math.abs(movedX) + Math.abs(movedY);
     this.animationTarget.idle = 0;
-    this.animationTarget.walk = Math.abs(movedX) / movedDistance;
-    this.animationTarget.swim = Math.abs(movedY) / movedDistance;
+    this.animationTarget.walk = Math.abs(movedX) / axisDistance;
+    this.animationTarget.swim = Math.abs(movedY) / axisDistance;
     this.animationMode = this.animationTarget.swim > this.animationTarget.walk ? "swim" : "walk";
   },
   reset() {
@@ -212,16 +231,61 @@ function pointInPolygon(x, y, polygon) {
   return inside;
 }
 
+function getPlayerCollisionBounds(x, y) {
+  const halfWidth = player.collisionBox.width / 2;
+  return {
+    left: x - halfWidth,
+    top: y - player.collisionBox.height,
+    right: x + halfWidth,
+    bottom: y,
+  };
+}
+
+function rectanglesOverlap(first, second) {
+  return first.left < second.right &&
+    first.right > second.left &&
+    first.top < second.bottom &&
+    first.bottom > second.top;
+}
+
 function isPlayerPositionWalkable(x, y) {
-  if (x < player.width / 2 || x > GAME_WIDTH - player.width / 2 ||
-      y < player.height || y > GAME_HEIGHT) {
+  const bounds = getPlayerCollisionBounds(x, y);
+  if (bounds.left < 0 || bounds.right > GAME_WIDTH ||
+      bounds.top < 0 || bounds.bottom > GAME_HEIGHT) {
     return false;
   }
 
-  const footOffset = player.width * 0.28;
+  const footOffset = player.collisionBox.width / 2;
   return [x - footOffset, x + footOffset].every(footX =>
     walkableDecks.some(deck => pointInPolygon(footX, y, deck))
   );
+}
+
+function canPlayerOccupyPosition(x, y) {
+  if (!isPlayerPositionWalkable(x, y)) {
+    return false;
+  }
+
+  const bounds = getPlayerCollisionBounds(x, y);
+  return !solidObstacles.some(obstacle => rectanglesOverlap(bounds, obstacle));
+}
+
+function movePlayerAxis(actor, axis, distance) {
+  const steps = Math.ceil(Math.abs(distance));
+  if (steps === 0) {
+    return;
+  }
+
+  const step = distance / steps;
+  for (let index = 0; index < steps; index += 1) {
+    const nextX = actor.x + (axis === "x" ? step : 0);
+    const nextY = actor.y + (axis === "y" ? step : 0);
+    if (!canPlayerOccupyPosition(nextX, nextY)) {
+      break;
+    }
+    actor.x = nextX;
+    actor.y = nextY;
+  }
 }
 
 function createDustParticle() {
